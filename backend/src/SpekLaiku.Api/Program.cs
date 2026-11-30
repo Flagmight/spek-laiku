@@ -155,6 +155,9 @@ public class Program
         builder.Services.AddScoped<ActivityCategoryService>();
         builder.Services.AddScoped<AdminAccountService>();
         builder.Services.AddScoped<AccountDeletionService>();
+        // Service status (feature 015): the recorder writes in its own scope, so it can be a singleton.
+        builder.Services.AddSingleton<IServiceErrorRecorder, ServiceErrorRecorder>();
+        builder.Services.AddScoped<ServiceErrorListService>();
 
         var app = builder.Build();
 

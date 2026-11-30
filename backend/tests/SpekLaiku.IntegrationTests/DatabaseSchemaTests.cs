@@ -225,6 +225,44 @@ public class DatabaseSchemaTests(PostgreSqlApiFactory factory)
         Assert.StartsWith("CREATE UNIQUE INDEX", definition);
     }
 
+    // Exactly these columns, so no user data can be stored with a service error (feature 015 spec FR-010, data-model.md).
+    [Fact]
+    public async Task Migrations_CreateServiceErrorsWithOnlyItsSixColumns()
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        var columns = await context.Database
+            .SqlQuery<string>(
+                $"SELECT column_name || ' ' || udt_name || ' ' || is_nullable || ' ' || coalesce(character_maximum_length::text, '-') AS \"Value\" FROM information_schema.columns WHERE table_name = 'ServiceErrors' ORDER BY ordinal_position")
+            .ToListAsync();
+
+        Assert.Equal(
+            [
+                "Id int8 NO -",
+                "OccurredAtUtc timestamptz NO -",
+                "Service varchar NO 20",
+                "Server varchar YES 10",
+                "Kind varchar NO 20",
+                "StatusCode int4 YES -"
+            ],
+            columns);
+    }
+
+    [Fact]
+    public async Task Migrations_IndexServiceErrorsByTime()
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        var definition = await context.Database
+            .SqlQuery<string>(
+                $"SELECT indexdef AS \"Value\" FROM pg_indexes WHERE indexname = 'IX_ServiceErrors_OccurredAtUtc'")
+            .SingleAsync();
+
+        Assert.EndsWith("(\"OccurredAtUtc\")", definition);
+    }
+
     [Fact]
     public async Task Schema_DeletesSavedPlansWithTheirOwner()
     {

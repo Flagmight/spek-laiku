@@ -44,16 +44,20 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm the branch `015-service-status` is based on the current `origin/main`:
+- [x] T001 Confirm the branch `015-service-status` is based on the current `origin/main`:
   - run `git fetch`, `git log origin/main..HEAD` and `git log HEAD..origin/main`;
   - check `git status`, which should show only `specs/015-service-status/` (and `.specify/feature.json` if tracked).
 
   Record the result here.
-- [ ] T002 Run the baseline checks one at a time in the foreground and record the counts here for T041:
+  - Result (2026-11-30): the branch is one commit ahead of `origin/main` (`5d22ca7`, PR #23), the spec commit `6c0b32b` made at the user's request, and none behind. `git status` is clean.
+- [x] T002 Run the baseline checks one at a time in the foreground and record the counts here for T041:
   - from the repository root: `dotnet build SpekLaiku.slnx`, `dotnet test SpekLaiku.slnx` and `dotnet format SpekLaiku.slnx --verify-no-changes`;
   - from `frontend/`: `npm run lint`, `npm run format:check`, `npm test` and `npm run build`.
 
   The expected numbers, from feature 018: 829 unit, 527 integration, 100 frontend files and 1524 tests.
+  - Result (2026-11-30): all passing.
+    - **Backend**: build with 0 warnings; **829 unit** and **527 integration** tests; format clean.
+    - **Frontend**: lint and `format:check` clean; **100 files and 1524 tests**; build clean.
 
 **Checkpoint**: The branch is current and all checks are green.
 
@@ -63,7 +67,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 **Purpose**: Everything both stories build on. Nothing calls the recorder yet.
 
-- [ ] T003 Create `backend/src/SpekLaiku.Api/Entities/ServiceError.cs`, a class with:
+- [x] T003 Create `backend/src/SpekLaiku.Api/Entities/ServiceError.cs`, a class with:
   - `long Id`;
   - `DateTimeOffset OccurredAtUtc`;
   - `ExternalService Service`;
@@ -72,7 +76,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - `int? StatusCode`.
 
   Add an XML comment saying it holds no user data (spec FR-010).
-- [ ] T004 Create `backend/src/SpekLaiku.Api/Data/ServiceErrorConfiguration.cs` (`IEntityTypeConfiguration<ServiceError>`), following data-model.md exactly:
+- [x] T004 Create `backend/src/SpekLaiku.Api/Data/ServiceErrorConfiguration.cs` (`IEntityTypeConfiguration<ServiceError>`), following data-model.md exactly:
   - table `ServiceErrors`, key `Id` as an identity column;
   - `OccurredAtUtc` required;
   - `Service` stored as a string, `varchar(20)`, required;
@@ -82,7 +86,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - index `IX_ServiceErrors_OccurredAtUtc` on `OccurredAtUtc`.
 
   Then in `Data/ApplicationDbContext.cs`, add `DbSet<ServiceError> ServiceErrors` and `builder.ApplyConfiguration(new ServiceErrorConfiguration())`.
-- [ ] T005 Add the migration from the repository root:
+- [x] T005 Add the migration from the repository root:
 
   ```powershell
   dotnet ef migrations add AddServiceErrors --project .\backend\src\SpekLaiku.Api
@@ -91,7 +95,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **Connection string**: the design-time host needs a non-empty connection string. Set a placeholder in the same terminal first (`$env:ConnectionStrings__DefaultConnection = "Host=localhost;Database=placeholder"`); `migrations add` does not connect.
   - **Check the generated migration**: it only creates `ServiceErrors` and its index, and touches no other table.
   - **Generated files**: do not edit the generated `*.Designer.cs` or the model snapshot by hand.
-- [ ] T006 Create the recorder in `backend/src/SpekLaiku.Api/Services/`:
+- [x] T006 Create the recorder in `backend/src/SpekLaiku.Api/Services/`:
   - **`ServiceErrorRetention.cs`**: a static class with `Days = 30`, `MaxKept = 500` and `Shown = 50`.
   - **`IServiceErrorRecorder.cs`**: `Task RecordAsync(ExternalServiceException failure, MapDataServerRole? server)`.
   - **`ServiceErrorRecorder.cs`**: a sealed class, registered as a singleton, built from `(IServiceScopeFactory scopes, TimeProvider clock, ILogger<ServiceErrorRecorder> logger)`. `RecordAsync`:
@@ -103,22 +107,22 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     The whole body is in a `try` whose `catch (Exception exception)` logs exactly one warning, `"Service error could not be recorded: {ExceptionType}"` with `exception.GetType().Name`, and returns without throwing (spec FR-011).
   - **Comment**: one class comment citing research sections 3 and 4 (own scope, so the request's tracked changes are never saved).
   - **Registration**: `builder.Services.AddSingleton<IServiceErrorRecorder, ServiceErrorRecorder>()` in `Program.cs`.
-- [ ] T007 Create the list service, the DTOs and the mapping:
+- [x] T007 Create the list service, the DTOs and the mapping:
   - **`backend/src/SpekLaiku.Api/Services/ServiceErrorListService.cs`**: scoped, built from `(ApplicationDbContext db, TimeProvider clock)`. `Task<ServiceErrorListing> ListRecentAsync(CancellationToken)` returns the rows with `OccurredAtUtc >= now - 30 days`, newest first (then `Id` desc), at most `ServiceErrorRetention.Shown`, read with `AsNoTracking`, together with the count of all such rows. `ServiceErrorListing` is a record `(int Total, IReadOnlyList<ServiceError> Errors)`. Register it with `AddScoped`.
   - **`backend/src/SpekLaiku.Api/DTOs/Responses/ServiceErrorResponse.cs`**: `DateTimeOffset OccurredAt`, `string Service`, `string? Server`, `string Kind`, `int? StatusCode`.
   - **`ServiceErrorListResponse.cs`**: `int Total`, `IReadOnlyList<ServiceErrorResponse> Errors`.
   - **`backend/src/SpekLaiku.Api/Mapping/ServiceStatusMappingProfile.cs`**: maps `ServiceError` to `ServiceErrorResponse` with the camelCase values of the contract (`forecast`, `locationSearch`, `mapData`; `main`, `fallback`; `timeout`, `network`, `unexpectedStatus`, `invalidResponse`), and `ServiceErrorListing` to `ServiceErrorListResponse`. Put the enum-to-name mapping in small static methods, never business rules (constitution II).
-- [ ] T008 [P] Add the backend unit tests in `backend/tests/SpekLaiku.UnitTests/`:
+- [x] T008 [P] Add the backend unit tests in `backend/tests/SpekLaiku.UnitTests/`:
   - **`RecordingServiceErrorRecorder.cs`**: a test double that implements `IServiceErrorRecorder` and keeps a list of `(ExternalServiceException Failure, MapDataServerRole? Server)`.
   - **`ServiceErrorMappingTests.cs`**: the profile configuration is valid; every enum value maps to its contract name; `Server` is `null` when `null`; `Total` and the order are kept.
-- [ ] T009 [P] Add the backend integration tests in `backend/tests/SpekLaiku.IntegrationTests/`:
+- [x] T009 [P] Add the backend integration tests in `backend/tests/SpekLaiku.IntegrationTests/`:
   - **`DatabaseSchemaTests.cs`**: `ServiceErrors` has exactly the columns `Id`, `OccurredAtUtc`, `Service`, `Server`, `Kind` and `StatusCode` with the types and nullability of data-model.md, and the index `IX_ServiceErrors_OccurredAtUtc`.
   - **`ServiceErrorRetentionTests.cs`**, resolving `IServiceErrorRecorder` from `factory.Services`:
     1. Seed rows 31 days before the clock, record one: the old rows are gone and the new one is kept.
     2. Seed 500 rows newer than 30 days (with a unique clock range), record one more: exactly 500 rows remain, and the oldest seeded row is gone.
     3. Recording a `Forecast` failure with a `Main` server stores `Server = NULL`.
     4. A database failure while saving (a `DbCommandInterceptor` that throws on `INSERT INTO "ServiceErrors"`, added with `WithWebHostBuilder`) does not throw out of `RecordAsync`, and logs the one warning, without the exception message.
-- [ ] T010 [P] Add the frontend foundation in `frontend/src/`:
+- [x] T010 [P] Add the frontend foundation in `frontend/src/`:
   - **`types/serviceStatus.ts`**: types for the two answers of the contract.
   - **`api/serviceStatusApi.ts`**: `getServiceStatus(signal?)` (`GET /api/admin/service-status`) and `getServiceErrors(signal?)` (`GET /api/admin/service-errors`). Each returns the parsed body on 200 and throws `ApiError(status)` otherwise, as `listAccounts` does.
   - **`helpers/serviceText.ts`**:
@@ -130,7 +134,15 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **`helpers/formatSavedAt.ts`**: add `formatErrorTime(iso)` → "Mon 30 Nov 2026 at 14:05" and `formatCheckedAt(iso)` → "14:05", both in Lithuanian time through the existing `savedAtText`.
   - **`helpers/timedRequest.ts`**: `startTimeout(controller, ms = planRequestTimeoutMs)`, and export `serviceCheckTimeoutMs = 15_000`.
   - **Tests**: `tests/serviceStatusApi.test.ts`, `tests/serviceText.test.ts`, and additions to `tests/formatSavedAt.test.ts` (a winter and a summer time).
-- [ ] T011 Run the backend build and tests, `dotnet format --verify-no-changes`, and the frontend lint, `format:check`, tests and build. All must pass.
+- [x] T011 Run the backend build and tests, `dotnet format --verify-no-changes`, and the frontend lint, `format:check`, tests and build. All must pass.
+  - Result (2026-11-30): all passing.
+    - **Backend**: **842 unit** (829 + 13) and **533 integration** (527 + 6) tests. `dotnet format` first reported Windows line endings in the generated migration files; `dotnet format whitespace` on those three files fixed them, with no content change.
+    - **Frontend**: **102 files and 1555 tests** (1524 + 31).
+  - Notes on Phase 2 (2026-11-30):
+    - **Time type**: `ServiceError.OccurredAtUtc` is a UTC `DateTime`, like `GeneratedSchedule` and `SavedPlan`. It is still stored as `timestamp with time zone`, as data-model.md says.
+    - **Identity column**: `Id` is an identity column (`IDENTITY ALWAYS`).
+    - **Test clock**: the integration factory registers `ServiceErrorRecorder` and `ServiceErrorListService` with its `Clock`, as it already does for the saved plan services.
+    - **T009 test 3**: tested with a location search failure given a `Main` server, which is stored without a server.
 
 **Checkpoint**: The table exists, the recorder and list work and are tested, and nothing records yet. Stop for review.
 

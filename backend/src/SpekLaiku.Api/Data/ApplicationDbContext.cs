@@ -11,6 +11,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ActivityCategory> ActivityCategories => Set<ActivityCategory>();
     public DbSet<SavedPlan> SavedPlans => Set<SavedPlan>();
     public DbSet<GeneratedSchedule> GeneratedSchedules => Set<GeneratedSchedule>();
+    public DbSet<ServiceError> ServiceErrors => Set<ServiceError>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -18,6 +19,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.ApplyConfiguration(new ActivityCategoryConfiguration());
         builder.ApplyConfiguration(new SavedPlanConfiguration());
         builder.ApplyConfiguration(new GeneratedScheduleConfiguration());
+        builder.ApplyConfiguration(new ServiceErrorConfiguration());
         builder.Entity<ApplicationUser>()
             .Property(user => user.AccountStatus)
             .HasConversion<int>()
