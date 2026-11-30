@@ -58,7 +58,7 @@ The technical approach is in [research.md](research.md):
   - Open is a link named "Open <plan>" with the class `row-action`, inside `.row-actions` together with Duplicate and Delete (My plans) or alone (Home), and still opens the plan.
   - My plans content is inside `.wide-page`.
 - `responsive.test.tsx` (stylesheet rules, because jsdom does no layout):
-  - From 64em, `.wide-page .saved-plan-list` has `table-layout: fixed`, `overflow-wrap: break-word` cells, a 19rem actions column, and `.row-actions` with `flex-wrap: nowrap`.
+  - From 64em, `.wide-page .saved-plan-list` has `table-layout: fixed`, `overflow-wrap: break-word` cells, and a 19rem actions column that holds the three buttons on one line. After the code review (T033) `.row-actions` keeps `flex-wrap: wrap`, so enlarged text spacing wraps the buttons instead of overflowing.
   - `.row-actions` has `gap: 8px`.
   - No fixed layout applies outside `.wide-page`, so Home is unchanged.
   - From 64em, `body:has(.wide-page)` widens `main` and the navigation to 60rem.

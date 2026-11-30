@@ -1594,6 +1594,67 @@ describe("Advanced settings (feature 018)", () => {
     expect(wind).toBeInTheDocument()
   })
 
+  it("stays open while the corrected limit is checked again", async () => {
+    const user = userEvent.setup()
+    let checks = 0
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() =>
+      ++checks === 1
+        ? jsonResponse(400, {
+            errors: {
+              "activities[0].maxWindMs": [
+                "Enter a wind limit between 0 and 30 m/s.",
+              ],
+            },
+          })
+        : new Promise<Response>(() => {}),
+    )
+    await categoriesLoaded()
+    await user.click(continueButton())
+    const wind = await waitFor(() => {
+      const field = activityGroup("Cycling").getByLabelText("Max wind (m/s)")
+      expect(field).toHaveFocus()
+      return field
+    })
+
+    await user.clear(wind)
+    await user.type(wind, "12{Enter}")
+
+    expect(screen.getByText("Checking your activities…")).toBeInTheDocument()
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "true")
+    expect(wind).toBeInTheDocument()
+    expect(wind).toHaveFocus()
+  })
+
+  it("closes after the error clears when the user closed it while the error was shown", async () => {
+    const user = userEvent.setup()
+    let checks = 0
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() =>
+      ++checks === 1
+        ? jsonResponse(400, {
+            errors: {
+              "activities[0].maxWindMs": [
+                "Enter a wind limit between 0 and 30 m/s.",
+              ],
+            },
+          })
+        : new Promise<Response>(() => {}),
+    )
+    await categoriesLoaded()
+    await user.click(continueButton())
+    await waitFor(() =>
+      expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "true"),
+    )
+
+    await user.click(toggle("Cycling"))
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "true")
+    await user.click(continueButton())
+
+    expect(screen.getByText("Checking your activities…")).toBeInTheDocument()
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "false")
+  })
+
   it("lets the error summary link reach a limit that was closed", async () => {
     const user = userEvent.setup()
     usePlanActivitiesStore.getState().add(cycling)

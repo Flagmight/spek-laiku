@@ -1154,8 +1154,10 @@ main a.row-action {
 
 /* My plans from 64em, 1024 px (feature 018 FR-012): a 60rem page, with the navigation and banner lined up with
    it, and a table with fixed column widths, so a word breaks only when it alone is wider than its column. The
-   actions need about 290 px: Open, Duplicate and Delete with their padding, two 8 px gaps and the cell padding.
-   The plan name takes the rest, about 11rem. */
+   actions need about 290 px: Open, Duplicate and Delete with their padding, two 8 px gaps and the cell padding,
+   so they fit on one line. They may still wrap rather than spill out of the cell when the user enlarges text
+   spacing or the default font size is smaller (feature 018 code review). The plan name takes the rest, about
+   11rem. */
 @media (min-width: 64em) {
   body:has(.wide-page) main,
   body:has(.wide-page) nav ul,
@@ -1187,10 +1189,6 @@ main a.row-action {
 
   .wide-page .saved-plan-list thead th:nth-child(5) {
     width: 19rem;
-  }
-
-  .wide-page .saved-plan-list .row-actions {
-    flex-wrap: nowrap;
   }
 }
 

@@ -15,8 +15,8 @@ interface AdvancedSettingsProps {
 
 // An outdoor activity's weather limits behind "Advanced settings", closed at first (feature 018 FR-001 to
 // FR-004). Closing it only hides the fields: the values stay in the plan and are checked and used as before.
-// A section with a limit error stays open, so the error is shown next to its field and the first-error
-// focus and the error summary links find the field (research section 4).
+// A limit error opens the section, so the error is shown next to its field and the first-error focus and the
+// error summary links find the field (research section 4); while the error is shown it cannot be closed.
 export function AdvancedSettings({
   idPrefix,
   name,
@@ -31,6 +31,16 @@ export function AdvancedSettings({
     errors.minTemperatureC ||
     errors.maxTemperatureC,
   )
+  const [hadLimitError, setHadLimitError] = useState(hasLimitError)
+  // A new limit error also opens the section in its own state, adjusted during render as React recommends, so it
+  // stays open after the errors clear, for example while the corrected value is checked again, unless the user
+  // closes it (feature 018 code review). The error itself shows the fields in the same render as its message.
+  if (hasLimitError !== hadLimitError) {
+    setHadLimitError(hasLimitError)
+    if (hasLimitError) {
+      setOpen(true)
+    }
+  }
   const shown = open || hasLimitError
   const fieldsId = `${idPrefix}-advanced`
 
@@ -42,7 +52,7 @@ export function AdvancedSettings({
         name={name}
         expanded={shown}
         controls={fieldsId}
-        onToggle={() => setOpen(!open)}
+        onToggle={() => setOpen(!shown)}
       />
       <div id={fieldsId}>
         {shown && (

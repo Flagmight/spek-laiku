@@ -289,7 +289,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - `.wide-page .saved-plan-list { table-layout: fixed; width: 100%; }`;
     - `.wide-page .saved-plan-list th, .wide-page .saved-plan-list td { overflow-wrap: break-word; }`;
     - column widths through `:nth-child` on the header cells: Location `9rem`, Dates `7rem`, Saved `12rem`, actions `19rem`, and the plan name takes the rest (about 11rem). The actions need about 290 px: Open, Duplicate and Delete with 16 px padding, two 8 px gaps and the cell padding (analysis C2);
-    - `.wide-page .saved-plan-list .row-actions { flex-wrap: nowrap; }`.
+    - `.wide-page .saved-plan-list .row-actions { flex-wrap: nowrap; }`. (Removed after the code review, T033: the actions keep wrapping, and fit on one line in 19rem at normal text settings.)
   - **Comment**: one comment above the new rules explaining the 60rem page and the fixed columns (feature 018 FR-012, FR-013).
   - Result (2026-11-30): done as listed. The column widths include the cell padding, because the stylesheet sets `box-sizing: border-box` on everything. Each new block has its own comment.
 
@@ -363,7 +363,19 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - **Leftovers**: no `console.`, `debugger`, `.only(`, `.skip`, `TODO` or `FIXME` in the added lines, and no temporary file.
     - **Sizes**: `disclosureButton.tsx` 39, `advancedSettings.tsx` 59, `nearbyPlacesList.tsx` 54, `activityPlaces.tsx` 77, `planActivitySettings.tsx` 106, `planActivitiesSummary.tsx` 114, `savedPlanList.tsx` 66, `MyPlansPage.tsx` 139, `PlacesAndForecastPage.tsx` 108, `ScheduleOverviewPage.tsx` 169.
     - **Tests**: nothing was skipped or deleted. Only two `expect(` lines were removed in the test diff, and each was replaced by an equal or stronger check: Places' "Plan activities" text now opens the toggle and then checks the same text, and the accessibility heading check now checks both headings and the toggle's state.
-- [ ] T033 Run a separate AI-assisted review of the branch with `/code-review`. Record the tool, the important findings, the changes made, and the findings not applied with a short reason, for the Pull Request (constitution VII). Apply the accepted fixes, each with a test where it changes behaviour, then run T031 again.
+- [x] T033 Run a separate AI-assisted review of the branch with `/code-review`. Record the tool, the important findings, the changes made, and the findings not applied with a short reason, for the Pull Request (constitution VII). Apply the accepted fixes, each with a test where it changes behaviour, then run T031 again.
+  - Result (2026-11-30). Tool: Claude Code `/code-review`, level high, on `main...018-ui-polish`. It found 4 issues, and all 4 were applied:
+    1. **Important**: Advanced settings closed while a corrected limit was being checked. Pressing Continue clears the errors while the check runs, so a section opened only by an error closed, and the focused field unmounted.
+       - **Fix**: a new limit error now also opens the section in its own state. This is adjusted during render, as React recommends, because the lint rule `react-hooks/set-state-in-effect` refuses an effect. The section therefore stays open after the error clears.
+       - **Test**: "stays open while the corrected limit is checked again". It failed before the fix.
+    2. **Nit**: selecting the toggle while an error held the section open flipped hidden state, so the section stayed open afterwards against the user's last action.
+       - **Fix**: the toggle now flips what is shown (`setOpen(!shown)`).
+       - **Test**: "closes after the error clears when the user closed it while the error was shown". It failed before the fix.
+    3. **Nit**: My plans actions could spill out of the fixed 19rem column with enlarged text spacing or a smaller default font size, because they could not wrap.
+       - **Fix**: the 64em `flex-wrap: nowrap` rule is removed. The actions still fit on one line in 19rem at normal settings, and otherwise wrap inside the cell (FR-013).
+       - **Test**: the responsive test now checks that no `nowrap` is in the 64em block and that `.row-actions` wraps. Research section 8.4, plan.md and T026 are updated.
+    4. **Nit**: the comment on `finish` in `planActivitiesForm.tsx` said every field is already on the page. It now says that a limit field appears in the render caused by the store's update, and that the Advanced settings tests check this.
+  - **Checks after the fixes**: frontend lint, `format:check` and build are clean, and **100 files and 1524 tests** pass (1522 + 2). The backend is unchanged since T031: 829 unit and 527 integration tests.
 - [ ] T034 Walk through `specs/018-ui-polish/quickstart.md` in a browser at 1280, 1024, 768, 390 and 320 px with the app running locally. Record each manual check as passed, failed or not done, with the reason.
 - [ ] T035 Capture screenshots for the Pull Request (constitution V), before and after where possible:
   - Activity selection with Advanced settings closed and open;

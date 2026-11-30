@@ -1447,7 +1447,7 @@ describe("My plans layout (feature 018)", () => {
     )
   })
 
-  it("gives the My plans table fixed columns that break only too-long words, with one line of actions", () => {
+  it("gives the My plans table fixed columns that break only too-long words, with room for the actions on one line", () => {
     const wide = wideBlock()
     expect(wide).toMatch(
       /\.wide-page \.saved-plan-list \{\s*table-layout: fixed;\s*width: 100%;/,
@@ -1455,9 +1455,12 @@ describe("My plans layout (feature 018)", () => {
     expect(wide).toMatch(
       /\.wide-page \.saved-plan-list th,\s*\.wide-page \.saved-plan-list td \{\s*overflow-wrap: break-word;/,
     )
+    // 19rem (304 px) holds Open, Duplicate and Delete (about 290 px). The actions keep the shared
+    // `flex-wrap: wrap`, so enlarged text spacing wraps them inside the cell instead of past the page's edge.
     expect(wide).toMatch(/th:nth-child\(5\) \{\s*width: 19rem;/)
-    expect(wide).toMatch(
-      /\.wide-page \.saved-plan-list \.row-actions \{\s*flex-wrap: nowrap;/,
+    expect(wide).not.toContain("nowrap")
+    expect(styles).toMatch(
+      /\.row-actions \{\s*display: flex;\s*flex-wrap: wrap;\s*gap: 8px;/,
     )
   })
 
