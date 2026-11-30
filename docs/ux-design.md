@@ -254,15 +254,31 @@ for each task.
 
 <img src="media/image11.png" style="width:6.8in;height:4.67153in" />
 
+*Feature 018:* an Outdoor activity shows only Duration (h) and Requires daylight, then a blue link-style
+"▸ Advanced settings" toggle and Remove. The four weather limits of Form 4 are under that toggle, closed at
+first; untouched limits keep the category defaults, and a limit error opens it by itself.
+
 **Screen 6: Places and forecast (step
 3)**<img src="media/image12.png" style="width:6.8in;height:5.0625in" />
+
+*Feature 018:* each activity's places are behind a "▸ Places (N)" toggle in its Places heading, closed at
+first, followed by "Places near your location where you can do this activity, nearest first." The settings
+line, forecast summary and **Show forecast details** stay visible. **Generate schedule** and **Back** have an
+8 px gap.
 
 **Screen 7: Schedule
 overview**<img src="media/image13.png" style="width:6.8in;height:4.43194in" />
 
+*Feature 018:* after "✓ Success: Plan saved." or "✓ Success: Changes saved.", **Back** becomes **Back to My
+plans** and opens My plans.
+
 **Screen 8: My plans**
 
 <img src="media/image14.png" style="width:6.8in;height:2.37153in" />
+
+*Feature 018:* **Open**, **Duplicate** and **Delete** are matching bordered buttons on one line. From 1024 px
+the page is 60rem wide and the table wraps names, locations and dates only between words; below that each plan
+is a card.
 
 **Screen 9: Admin, activity category**
 
@@ -312,6 +328,9 @@ receives a clear validation message.
 | Max rain (mm/h) | Outdoor only | 0 to 20 | "Enter a rain limit between 0 and 20 mm/h." |
 | Min / max temperature (°C) | Outdoor only | -30 to 45, min lower than max | "Minimum temperature must be lower than maximum temperature." |
 | Requires daylight | No | Checkbox, default from the category | \- |
+
+The four Outdoor limits are shown under **Advanced settings**, closed at first (feature 018). Closing it only
+hides them: their values are still sent and checked.
 
 **Form 5: Save plan**
 
@@ -535,10 +554,10 @@ until it is unreadable.
 | Register / Log in | Single centred-width form | Same form, full-width fields and buttons |
 | Plan Setup | Distance and date fields side by side, date chips in a row | Fields stacked, date chips wrap onto new lines |
 | Activity Selection | Categories on the left, activity settings on the right | Categories first, then the settings, all in one column. Each setting is on its own row. |
-| Places and Forecast | The Plan overview table (activities by dates), then each activity with its places as a list, and its forecast details and hours tables when opened | Each overview row becomes a card titled with the activity, each value as "Place: …" or "Sat 14 Nov: …"; each hour becomes a card. Buttons are full width. Suitable and unsuitable still use ★ and ✗ with words. |
+| Places and Forecast | The Plan overview table (activities by dates), then each activity with its places as a list behind "Places (N)", and its forecast details and hours tables when opened | Each overview row becomes a card titled with the activity, each value as "Place: …" or "Sat 14 Nov: …"; each hour becomes a card. Buttons are full width, **Generate schedule** and **Back** stacked with an 8 px gap. Suitable and unsuitable still use ★ and ✗ with words. |
 | Schedule Overview | A heading per day, then a list with one entry per activity: time, activity, place, weather and "Travel: …" (features 008 and 009) | The same list; each entry wraps inside the screen width. A trip over the limit still uses ✗ with words. |
 | Plan Problems and Alternatives | Option table with details | Options as cards. Choosing one is a large tap target. |
-| My Plans | Table with Open, Duplicate, Delete in the last column | Plan name as card title, the buttons below it. Delete still asks for confirmation. |
+| My Plans | From 1024 px: a 60rem-wide page and a table with fixed columns that wraps only between words, Open, Duplicate and Delete as matching buttons on one line in the last column | Below 1024 px: plan name as card title, the buttons below it. Delete still asks for confirmation. |
 | Admin: Activity Categories | List on the left, edit form on the right | List first, form below. Editing a category scrolls to the form. |
 | Admin: Service Status / Users | Tables | Cards with the status as a word ("✓ Available", "✗ Unavailable") |
 

@@ -330,22 +330,39 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 **Purpose**: Documentation, full verification, review and the Pull Request. No new behaviour.
 
-- [ ] T030 [P] Update `docs/ux-design.md` (spec FR-015). Change nothing else.
+- [x] T030 [P] Update `docs/ux-design.md` (spec FR-015). Change nothing else.
   - **Screen 5 / Form 4**: the weather limits are under a collapsed "Advanced settings" toggle below "Requires daylight". Untouched limits keep the category defaults. A limit error opens the section.
   - **Screen 6** and the Places and Forecast row of section 8: each activity's places are behind a "Places (N)" toggle with the hint sentence; buttons have an 8 px gap.
   - **Screen 7**: after a successful save, the bottom link is "Back to My plans".
   - **Screen 8** and the My Plans row of section 8: Open, Duplicate and Delete are matching buttons on one line. From 1024 px the page is wider and the table wraps only between words; below that, cards.
 
   Check `README.md` for any statement these changes make wrong (for example a description of the activity settings), and correct only that. Record the result here.
-- [ ] T031 Run the full checks one at a time in the foreground and record the counts against T002:
+  - Result (2026-11-30):
+    - **`docs/ux-design.md`**: Screens 5 to 8 are wireframe images, so each gets a short "*Feature 018:*" note under its image instead. Form 4 gets a note below its table. Section 8's Places and Forecast and My Plans rows describe the toggle, the stacked buttons with their gap, and the 1024 px table and cards.
+    - **`README.md`**: four statements were made wrong by this feature, and only those were changed:
+      - Activity selection "Settings" now names Advanced settings.
+      - Places and forecast "Each activity" now names the "Places (N)" toggle.
+      - "Saving" now names "Back to My plans".
+      - "My plans" now gives the 1024 px table, the cards and the three buttons.
+    - **`docs/architecture.md`**: the feature table gains the 018 row (NFR-004, NFR-011; depends on 005, 007, 008, 010), as each earlier feature added its own.
+- [x] T031 Run the full checks one at a time in the foreground and record the counts against T002:
   - From the repository root: `dotnet build SpekLaiku.slnx`, `dotnet test SpekLaiku.slnx` and `dotnet format SpekLaiku.slnx --verify-no-changes`. The backend counts must equal T002's.
   - From `frontend/`: `npm run lint`, `npm run format:check`, `npm test` and `npm run build`.
-- [ ] T032 Review `git diff main...HEAD` and confirm, recording the result here:
+  - Result (2026-11-30, before T033), each step run on its own in the foreground:
+    - **Backend**: build with 0 warnings and 0 errors. **829 unit** and **527 integration** tests, equal to T002. `dotnet format --verify-no-changes` is clean.
+    - **Frontend**: the T029 run (lint, `format:check` and build clean; **100 files and 1522 tests**, against 99 files and 1480 tests at T002) is the result for the same frontend files. Only `README.md` and `docs/` changed after it.
+- [x] T032 Review `git diff main...HEAD` and confirm, recording the result here:
   - **Files**: only the files in plan.md "Source Code" plus the spec files changed.
   - **Untouched areas**: nothing under `backend/`, no `package.json` or lock file, no migration.
   - **Leftovers**: no debug code, `.only(`, commented-out code or temporary file.
   - **Sizes**: the new components and the changed components and pages are each under about 200 lines.
   - **Tests**: no existing test was skipped, deleted or loosened (compare the T010, T017 and T027 changes).
+  - Result (2026-11-30): 33 files changed against `main`.
+    - **Files**: the production files are the ones in plan.md "Source Code". Two test files outside its list were changed, as recorded in their tasks: `savePlanSection.test.tsx` (T022) and `UserAccountsPage.test.tsx` (T028). The rest are `README.md`, `docs/architecture.md`, `docs/ux-design.md` and this feature's spec files.
+    - **Untouched areas**: nothing under `backend/`, no `package.json` or lock file, no migration.
+    - **Leftovers**: no `console.`, `debugger`, `.only(`, `.skip`, `TODO` or `FIXME` in the added lines, and no temporary file.
+    - **Sizes**: `disclosureButton.tsx` 39, `advancedSettings.tsx` 59, `nearbyPlacesList.tsx` 54, `activityPlaces.tsx` 77, `planActivitySettings.tsx` 106, `planActivitiesSummary.tsx` 114, `savedPlanList.tsx` 66, `MyPlansPage.tsx` 139, `PlacesAndForecastPage.tsx` 108, `ScheduleOverviewPage.tsx` 169.
+    - **Tests**: nothing was skipped or deleted. Only two `expect(` lines were removed in the test diff, and each was replaced by an equal or stronger check: Places' "Plan activities" text now opens the toggle and then checks the same text, and the accessibility heading check now checks both headings and the toggle's state.
 - [ ] T033 Run a separate AI-assisted review of the branch with `/code-review`. Record the tool, the important findings, the changes made, and the findings not applied with a short reason, for the Pull Request (constitution VII). Apply the accepted fixes, each with a test where it changes behaviour, then run T031 again.
 - [ ] T034 Walk through `specs/018-ui-polish/quickstart.md` in a browser at 1280, 1024, 768, 390 and 320 px with the app running locally. Record each manual check as passed, failed or not done, with the reason.
 - [ ] T035 Capture screenshots for the Pull Request (constitution V), before and after where possible:
