@@ -1409,3 +1409,71 @@ describe("Step toggles and buttons (feature 018)", () => {
     )
   })
 })
+
+// My plans (feature 018 FR-011 to FR-013). jsdom applies no media query, so the wide rules are read as text.
+describe("My plans layout (feature 018)", () => {
+  function block(query: string) {
+    const start = styles.indexOf(query)
+    expect(start).toBeGreaterThanOrEqual(0)
+    const next = styles.indexOf("@media", start + query.length)
+    return styles.slice(start, next < 0 ? undefined : next)
+  }
+
+  const wideBlock = () => block("@media (min-width: 64em)")
+  const cardsBlock = () =>
+    block("@media (min-width: 40em) and (max-width: 63.99em)")
+
+  it("gives Open the row buttons' border and a 44 × 44 px target, in a row with 8 px gaps", async () => {
+    routeFetch(savedPlanRoutes(savedPlanSummaries(2)))
+    renderApp("/plans")
+
+    const table = await screen.findByRole("table", { name: "Your saved plans" })
+    const open = within(table).getAllByRole("link", { name: /^Open / })[0]!
+    const style = getComputedStyle(open)
+    expect(style.borderStyle).toBe("solid")
+    expect(style.borderColor).toBe("rgb(29, 78, 216)")
+    expect(style.backgroundColor).toBe("rgb(255, 255, 255)")
+    expect(style.textDecoration).toContain("none")
+    expectTouchTarget(open)
+    const actions = getComputedStyle(open.closest(".row-actions")!)
+    expect(actions.display).toBe("flex")
+    expect(actions.gap).toBe("8px")
+    expect(actions.flexWrap).toBe("wrap")
+  })
+
+  it("widens only the My plans page, with its navigation and banner, from 64em", () => {
+    expect(wideBlock()).toMatch(
+      /body:has\(\.wide-page\) main,\s*body:has\(\.wide-page\) nav ul,\s*body:has\(\.wide-page\) \.success-banner \{\s*max-width: 60rem;/,
+    )
+  })
+
+  it("gives the My plans table fixed columns that break only too-long words, with one line of actions", () => {
+    const wide = wideBlock()
+    expect(wide).toMatch(
+      /\.wide-page \.saved-plan-list \{\s*table-layout: fixed;\s*width: 100%;/,
+    )
+    expect(wide).toMatch(
+      /\.wide-page \.saved-plan-list th,\s*\.wide-page \.saved-plan-list td \{\s*overflow-wrap: break-word;/,
+    )
+    expect(wide).toMatch(/th:nth-child\(5\) \{\s*width: 19rem;/)
+    expect(wide).toMatch(
+      /\.wide-page \.saved-plan-list \.row-actions \{\s*flex-wrap: nowrap;/,
+    )
+  })
+
+  it("keeps My plans as cards between 40em and 64em", () => {
+    const cards = cardsBlock()
+    expect(cards).toMatch(
+      /\.wide-page \.saved-plan-list td \{\s*display: block;/,
+    )
+    expect(cards).toMatch(/\.wide-page \.cell-label \{\s*display: inline;/)
+  })
+
+  it("leaves Home and User accounts on their own layout", () => {
+    expect(styles).not.toMatch(
+      /(?<!\.wide-page )\.saved-plan-list \{[^}]*table-layout/,
+    )
+    expect(wideBlock()).not.toContain(".accounts")
+    expect(cardsBlock()).not.toContain(".accounts")
+  })
+})

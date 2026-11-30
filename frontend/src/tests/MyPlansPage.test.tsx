@@ -532,3 +532,56 @@ describe("MyPlansPage while an action is running", () => {
     ).toBeDisabled()
   })
 })
+
+describe("My plans layout (feature 018)", () => {
+  it("shows Open as a button-styled link, then Duplicate and Delete, in one actions row", async () => {
+    render(() => jsonResponse(200, plans))
+    const table = await screen.findByRole("table", { name: "Your saved plans" })
+
+    for (const plan of plans) {
+      const open = within(table).getByRole("link", {
+        name: `Open ${plan.name}`,
+      })
+      expect(open).toHaveClass("row-action")
+      expect(open).toHaveTextContent("Open")
+      expect(open).toHaveAttribute("href", `/plans/${plan.id}`)
+      const row = open.closest(".row-actions")!
+      expect(
+        Array.from(row.querySelectorAll("a, button")).map((action) =>
+          action.getAttribute("aria-label"),
+        ),
+      ).toEqual([
+        `Open ${plan.name}`,
+        `Duplicate ${plan.name}`,
+        `Delete ${plan.name}`,
+      ])
+    }
+  })
+
+  const states: [string, () => Response | Promise<Response>, RegExp][] = [
+    ["loaded", () => jsonResponse(200, plans), /^Your saved plans$/],
+    ["empty", () => jsonResponse(200, []), /^No saved plans yet\.$/],
+    [
+      "error",
+      () => jsonResponse(500),
+      /^Error: Saved plans could not be loaded/,
+    ],
+    ["loading", () => new Promise<Response>(() => {}), /^Loading your plans…$/],
+  ]
+
+  it.each(states)(
+    "puts the whole page in the wide layout when %s",
+    async (_state, answer, shown) => {
+      render(answer)
+      const content = await screen.findByText(shown)
+
+      const heading = screen.getByRole("heading", {
+        level: 1,
+        name: "My plans",
+      })
+      const page = heading.closest(".wide-page")
+      expect(page).not.toBeNull()
+      expect(page).toContainElement(content)
+    },
+  )
+})

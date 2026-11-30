@@ -568,3 +568,15 @@ describe("UserAccountsPage: code review fixes", () => {
     )
   })
 })
+
+describe("UserAccountsPage: layout (feature 018)", () => {
+  it("keeps its own table, without the My plans list classes", async () => {
+    render()
+
+    const accounts = await table()
+    expect(accounts).toHaveClass("saved-plans")
+    expect(accounts).not.toHaveClass("saved-plan-list")
+    expect(accounts.querySelector(".row-actions")).toBeNull()
+    expect(accounts.closest(".wide-page")).toBeNull()
+  })
+})

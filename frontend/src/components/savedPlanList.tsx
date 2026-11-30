@@ -7,6 +7,9 @@ import type { SavedPlanSummary } from "../types/savedPlan"
 // wide screens it is a table with Open in the last column; on phones each row is a card titled with the plan
 // name, with each value labelled and Open below, as the step 3 plan overview. Names are plain text (FR-017).
 // My plans adds Duplicate and Delete after Open through actions (feature 011 FR-019); Home shows only Open.
+// Open looks like the row buttons (feature 018 FR-011). The list's own class, saved-plan-list, lets My plans
+// lay out its table without touching the User accounts table, which shares the saved-plans styles
+// (feature 018 research section 8).
 export function SavedPlanList({
   plans,
   caption,
@@ -17,7 +20,7 @@ export function SavedPlanList({
   actions?: (plan: SavedPlanSummary) => ReactNode
 }) {
   return (
-    <table className="saved-plans">
+    <table className="saved-plans saved-plan-list">
       <caption className="visually-hidden">{caption}</caption>
       <thead>
         <tr>
@@ -44,10 +47,16 @@ export function SavedPlanList({
             </td>
             <td>{formatSavedAt(plan.savedAt)}</td>
             <td>
-              <Link to={`/plans/${plan.id}`} aria-label={`Open ${plan.name}`}>
-                Open
-              </Link>
-              {actions?.(plan)}
+              <div className="row-actions">
+                <Link
+                  to={`/plans/${plan.id}`}
+                  className="row-action"
+                  aria-label={`Open ${plan.name}`}
+                >
+                  Open
+                </Link>
+                {actions?.(plan)}
+              </div>
             </td>
           </tr>
         ))}

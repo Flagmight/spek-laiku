@@ -247,11 +247,11 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 ### Tests for User Story 3
 
 - [x] T022 [US3] Add tests in `frontend/src/tests/ScheduleOverviewPage.test.tsx`, in a `describe("Back after saving (feature 018)")`. Reuse the existing save-plan setup of that file and use `renderAppWithLocation`:
-  - Done differently (2026-11-30): the save flow and its routes are tested in `frontend/src/tests/savePlanSection.test.tsx`, not `ScheduleOverviewPage.test.tsx`, so the four tests are there, in `describe("Back after saving (feature 018)")`. The first test also checks the `step-actions` class on the link's row. The existing "goes Back to places and forecast" navigation test still passes unchanged.
   1. Before saving, the link "Back" goes to `/plan/places`.
   2. After "✓ Success: Plan saved.", there is no link named exactly "Back". The link "Back to My plans" goes to `/plans`, and My plans lists the saved plan (`GET /api/plans` handler).
   3. When saving changes to a saved plan (the feature 011 edit flow, "✓ Success: Changes saved."), the link is "Back to My plans".
   4. When the save fails with a server error, the link stays "Back" to `/plan/places`.
+  - Done differently (2026-11-30): the save flow and its routes are tested in `frontend/src/tests/savePlanSection.test.tsx`, not `ScheduleOverviewPage.test.tsx`, so the four tests are there, in `describe("Back after saving (feature 018)")`. The first test also checks the `step-actions` class on the link's row. The existing "goes Back to places and forecast" navigation test still passes unchanged.
 - [x] T023 [US3] Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass.
   - Result (2026-11-30): lint, `format:check` and build clean; **100 files, 1510 tests** pass (1506 + 4 from T022).
 
@@ -267,12 +267,12 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Implementation for User Story 4
 
-- [ ] T024 [US4] In `frontend/src/components/savedPlanList.tsx`:
+- [x] T024 [US4] In `frontend/src/components/savedPlanList.tsx`:
   - The `<table>` class becomes `"saved-plans saved-plan-list"`, on My plans and Home alike.
   - The last cell holds `<div className="row-actions">`, which contains the Open `Link` with `className="row-action"` (keep its `to` and `aria-label`) followed by `{actions?.(plan)}`.
   - Update the comment: Open looks like the row buttons, and the list's own classes leave the User accounts table alone (feature 018 FR-011, research section 8).
-- [ ] T025 [US4] In `frontend/src/pages/MyPlansPage.tsx`, wrap the page's returned content (heading included, every state) in `<div className="wide-page">`. Add a one-line comment saying it widens the page from 1024 px (feature 018, research section 8). Keep the file under about 200 lines.
-- [ ] T026 [US4] In `frontend/src/styles.css`. Every new selector targets `.saved-plan-list`, `.row-actions`, `.row-action` or `.wide-page`. Do not change any rule for `.accounts`, `.plan-overview` or `.forecast-hours`.
+- [x] T025 [US4] In `frontend/src/pages/MyPlansPage.tsx`, wrap the page's returned content (heading included, every state) in `<div className="wide-page">`. Add a one-line comment saying it widens the page from 1024 px (feature 018, research section 8). Keep the file under about 200 lines.
+- [x] T026 [US4] In `frontend/src/styles.css`. Every new selector targets `.saved-plan-list`, `.row-actions`, `.row-action` or `.wide-page`. Do not change any rule for `.accounts`, `.plan-overview` or `.forecast-hours`.
   - **All widths**:
     - `main a.row-action`: padding `8px 16px`, `border: 1px solid #1d4ed8`, `border-radius: 4px`, background `#ffffff`, colour `#1d4ed8`, `text-decoration: none`, `justify-content: center`. It keeps the 44 × 44 px minimum from `main a`.
     - `.row-actions`: `display: flex; flex-wrap: wrap; gap: 8px; align-items: center;`.
@@ -283,6 +283,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - alternatively, restrict the 40em table rules with `:not(.wide-page *)`, if the selector stays readable.
 
     Record which one was used.
+    - Used (2026-11-30): the preferred option. The new `@media (min-width: 40em) and (max-width: 63.99em)` block repeats the card rules for `.wide-page .saved-plan-list`, and `.wide-page .cell-label` is set back to `display: inline`.
   - **New `@media (min-width: 64em)` block**:
     - `body:has(.wide-page) main, body:has(.wide-page) nav ul, body:has(.wide-page) .success-banner { max-width: 60rem; }`, which leaves 58rem of content;
     - `.wide-page .saved-plan-list { table-layout: fixed; width: 100%; }`;
@@ -290,13 +291,15 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - column widths through `:nth-child` on the header cells: Location `9rem`, Dates `7rem`, Saved `12rem`, actions `19rem`, and the plan name takes the rest (about 11rem). The actions need about 290 px: Open, Duplicate and Delete with 16 px padding, two 8 px gaps and the cell padding (analysis C2);
     - `.wide-page .saved-plan-list .row-actions { flex-wrap: nowrap; }`.
   - **Comment**: one comment above the new rules explaining the 60rem page and the fixed columns (feature 018 FR-012, FR-013).
+  - Result (2026-11-30): done as listed. The column widths include the cell padding, because the stylesheet sets `box-sizing: border-box` on everything. Each new block has its own comment.
 
 ### Tests for User Story 4
 
-- [ ] T027 [US4] Adapt the existing tests if needed:
+- [x] T027 [US4] Adapt the existing tests if needed:
   - **Unchanged**: tests that find Open by role `link` and name "Open <plan>", and the 320 px card tests in `frontend/src/tests/responsive.test.tsx` ("shows My plans as cards …", "keeps My plans' row actions 44 × 44 px …"), must still pass unchanged.
   - **Allowed update**: the existing check `.plan-overview td, .saved-plans td { … overflow-wrap: anywhere }` stays as it is. If its grouped selector has to change, update the regular expression and keep the `anywhere` assertion.
-- [ ] T028 [US4] Add new tests:
+  - Result (2026-11-30): nothing to adapt. After T024 to T026, the My plans, Home, responsive, keyboard, accessibility and plan-action tests (249) passed unchanged. The existing `anywhere` check was not touched.
+- [x] T028 [US4] Add new tests:
   - **`frontend/src/tests/MyPlansPage.test.tsx`**:
     - each row's Open link has the class `row-action` and sits in the same `.row-actions` element as "Duplicate <plan>" and "Delete <plan>", in that order;
     - Open still navigates to `/plans/<id>`;
@@ -311,7 +314,13 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - between 40em and 64em, `.wide-page .saved-plan-list` is `display: block`;
     - no new rule mentions `.accounts`.
   - **User accounts check**: an existing User accounts test, or one new test in the User accounts page test file, confirms the accounts table does not have the class `saved-plan-list`.
-- [ ] T029 [US4] Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass.
+  - Result (2026-11-30): 12 tests in all.
+    - **My plans**: 5. One checks the Open class, its link and the order Open, Duplicate, Delete in each row. Four check the `wide-page` wrapper, one per state.
+    - **Home**: 1, for the Open class and that the block is not inside `.wide-page`.
+    - **User accounts**: 1, in `UserAccountsPage.test.tsx`: no `saved-plan-list`, no `.row-actions`, not in `.wide-page`.
+    - **Responsive**: 5. One reads Open's computed border, colours and 44 × 44 px target and the flex row with its 8 px gap. Four read the rules of the 64em and 40–64em blocks, and check that no rule outside `.wide-page` makes the list fixed and that no new rule names `.accounts`.
+- [x] T029 [US4] Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass.
+  - Result (2026-11-30): lint, `format:check` and build are clean. **100 files and 1522 tests** pass: 1510, plus 12 from T028.
 
 **Checkpoint**: All four user stories work. Stop for review.
 
