@@ -17,11 +17,12 @@ public sealed class LocationSearchServiceTests : IDisposable
 
     private readonly RecordingGeocodingClient client = new();
     private readonly MemoryCache cache = new(new MemoryCacheOptions());
+    private readonly RecordingServiceErrorRecorder errors = new();
     private readonly LocationSearchService service;
 
     public LocationSearchServiceTests()
     {
-        service = new LocationSearchService(client, cache);
+        service = new LocationSearchService(client, cache, errors);
     }
 
     [Theory]
@@ -202,6 +203,55 @@ public sealed class LocationSearchServiceTests : IDisposable
         client.Failure = new ExternalServiceException(ExternalService.LocationSearch, FailureKind.Network);
 
         await Assert.ThrowsAsync<ExternalServiceException>(() => service.FindAsync(1, CancellationToken.None));
+    }
+
+    // Feature 015 spec FR-009, FR-011.
+    [Fact]
+    public async Task SearchFailure_IsRecordedOnceAndRethrownUnchanged()
+    {
+        var failure = new ExternalServiceException(ExternalService.LocationSearch, FailureKind.Timeout);
+        client.Failure = failure;
+
+        var thrown = await Assert.ThrowsAsync<ExternalServiceException>(
+            () => service.SearchAsync("Kaunas", CancellationToken.None));
+
+        Assert.Same(failure, thrown);
+        var (recorded, server) = Assert.Single(errors.Recorded);
+        Assert.Same(failure, recorded);
+        Assert.Null(server);
+    }
+
+    [Fact]
+    public async Task LookupFailure_IsRecordedOnce()
+    {
+        client.Failure = new ExternalServiceException(ExternalService.LocationSearch, FailureKind.Network);
+
+        await Assert.ThrowsAsync<ExternalServiceException>(() => service.FindAsync(1, CancellationToken.None));
+
+        Assert.Equal(FailureKind.Network, Assert.Single(errors.Recorded).Failure.Kind);
+    }
+
+    [Fact]
+    public async Task CachedSearch_RecordsNothing()
+    {
+        client.Script("Kaunas", Kaunas);
+        await service.SearchAsync("Kaunas", CancellationToken.None);
+        client.Failure = new ExternalServiceException(ExternalService.LocationSearch, FailureKind.Timeout);
+
+        await service.SearchAsync("Kaunas", CancellationToken.None);
+
+        Assert.Empty(errors.Recorded);
+    }
+
+    [Fact]
+    public async Task CancelledRequest_RecordsNothing()
+    {
+        client.OnCall = () => throw new OperationCanceledException();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => service.SearchAsync("Kaunas", CancellationToken.None));
+
+        Assert.Empty(errors.Recorded);
     }
 
     public void Dispose() => cache.Dispose();

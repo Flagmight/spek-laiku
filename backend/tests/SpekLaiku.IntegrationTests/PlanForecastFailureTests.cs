@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -68,6 +69,44 @@ public class PlanForecastFailureTests(PostgreSqlApiFactory factory)
 
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal(calls + 1, factory.Forecast.Calls);
+    }
+
+    // Feature 015 spec FR-009, FR-010: the failure is recorded with its kind and status, and nothing of the request.
+    [Fact]
+    public async Task WeatherServiceFailure_IsRecordedWithoutTheRequest()
+    {
+        var place = ScriptPlace();
+        factory.Forecast.ScriptFailure(place.Latitude, place.Longitude, FailureKind.InvalidResponse);
+        var categoryId = await AddCategoryAsync();
+        var lastId = await ServiceErrorRows.LastIdAsync(factory);
+
+        var (status, _) = await PostAsync(place.Id, categoryId);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
+        var row = Assert.Single(await ServiceErrorRows.AddedAfterAsync(factory, lastId));
+        Assert.Equal(ExternalService.Forecast, row.Service);
+        Assert.Equal(FailureKind.InvalidResponse, row.Kind);
+        Assert.Null(row.Server);
+        Assert.Equal(factory.Clock.UtcNow.UtcDateTime, row.OccurredAtUtc, TimeSpan.FromMilliseconds(1));
+        // The row has no column for the position, the dates or the category; its values hold none of them either.
+        var values = $"{row.Service} {row.Server} {row.Kind} {row.StatusCode}";
+        Assert.DoesNotContain(place.Id.ToString(CultureInfo.InvariantCulture), values);
+        Assert.DoesNotContain(categoryId.ToString(), values);
+    }
+
+    [Fact]
+    public async Task LocationLookupFailure_IsRecordedAsALocationSearchError()
+    {
+        var id = Random.Shared.NextInt64(100_000_000, 999_999_999);
+        factory.Geocoding.ScriptGetFailure(id, FailureKind.Timeout);
+        var categoryId = await AddCategoryAsync();
+        var lastId = await ServiceErrorRows.LastIdAsync(factory);
+
+        await PostAsync(id, categoryId);
+
+        var row = Assert.Single(await ServiceErrorRows.AddedAfterAsync(factory, lastId));
+        Assert.Equal(ExternalService.LocationSearch, row.Service);
+        Assert.Equal(FailureKind.Timeout, row.Kind);
     }
 
     private GeocodingPlace ScriptPlace()

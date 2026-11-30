@@ -18,6 +18,9 @@ public sealed class RecordingGeocodingClient : IGeocodingClient
     /// <summary>When set, every call throws it, as the real client does for a service failure.</summary>
     public ExternalServiceException? Failure { get; set; }
 
+    /// <summary>Runs at the start of each call, for example to move a test clock or to throw (feature 015).</summary>
+    public Action? OnCall { get; set; }
+
     public void Script(string text, params GeocodingPlace[] results) => searches[text] = results;
 
     public void ScriptPlace(GeocodingPlace place) => places[place.Id] = place;
@@ -25,6 +28,7 @@ public sealed class RecordingGeocodingClient : IGeocodingClient
     public Task<IReadOnlyList<GeocodingPlace>> SearchAsync(string text, CancellationToken cancellationToken)
     {
         SearchTexts.Add(text);
+        OnCall?.Invoke();
         if (Failure is not null)
         {
             throw Failure;
@@ -36,6 +40,7 @@ public sealed class RecordingGeocodingClient : IGeocodingClient
     public Task<GeocodingPlace?> GetAsync(long id, CancellationToken cancellationToken)
     {
         GetIds.Add(id);
+        OnCall?.Invoke();
         if (Failure is not null)
         {
             throw Failure;

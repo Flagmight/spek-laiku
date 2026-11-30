@@ -50,16 +50,31 @@ public class ServiceErrorRetentionTests(PostgreSqlApiFactory factory)
         var now = factory.Clock.UtcNow.UtcDateTime;
         var seeded = await SeedAsync(
             Enumerable.Range(0, ServiceErrorRetention.MaxKept).Select(index => now.AddDays(-20).AddSeconds(index)).ToArray());
+        try
+        {
+            await Recorder.RecordAsync(
+                new ExternalServiceException(ExternalService.MapData, FailureKind.UnexpectedStatus, 502),
+                MapDataServerRole.Main);
 
-        await Recorder.RecordAsync(
-            new ExternalServiceException(ExternalService.MapData, FailureKind.UnexpectedStatus, 502),
-            MapDataServerRole.Main);
+            Assert.Equal(ServiceErrorRetention.MaxKept, await CountAsync());
+            Assert.Empty(await ExistingAsync([seeded[0]]));
+            var newest = await NewestAsync();
+            Assert.Equal(MapDataServerRole.Main, newest.Server);
+            Assert.Equal(502, newest.StatusCode);
+        }
+        finally
+        {
+            // A full table would remove the rows later tests record at an earlier test-clock time, so it is emptied of
+            // this test's rows again.
+            await RemoveAsync(seeded);
+        }
+    }
 
-        Assert.Equal(ServiceErrorRetention.MaxKept, await CountAsync());
-        Assert.Empty(await ExistingAsync([seeded[0]]));
-        var newest = await NewestAsync();
-        Assert.Equal(MapDataServerRole.Main, newest.Server);
-        Assert.Equal(502, newest.StatusCode);
+    private async Task RemoveAsync(long[] ids)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.ServiceErrors.Where(error => ids.Contains(error.Id)).ExecuteDeleteAsync();
     }
 
     [Fact]
@@ -93,6 +108,26 @@ public class ServiceErrorRetentionTests(PostgreSqlApiFactory factory)
         var entry = Assert.Single(logs.Entries, entry => entry.StartsWith(Category + " ", StringComparison.Ordinal));
         Assert.Contains("Warning: Service error could not be recorded:", entry);
         Assert.DoesNotContain(FailOnServiceErrorInsert.Message, entry);
+    }
+
+    // Feature 015 spec FR-011, SC-006: the user's request ends exactly as without recording.
+    [Fact]
+    public async Task ADatabaseFailureWhileRecording_LeavesTheUsersAnswerUnchanged()
+    {
+        var text = $"Recording failure {Guid.NewGuid():N}";
+        factory.Geocoding.ScriptFailure(text, FailureKind.Timeout);
+        await using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.ConfigureDbContext<ApplicationDbContext>(options =>
+                options.AddInterceptors(new FailOnServiceErrorInsert()))));
+        using var client = host.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+
+        using var response = await client.GetAsync($"/api/locations?query={Uri.EscapeDataString(text)}");
+
+        Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains("Location search is unavailable. Try again later.", await response.Content.ReadAsStringAsync());
     }
 
     private async Task<long[]> SeedAsync(params DateTime[] times)

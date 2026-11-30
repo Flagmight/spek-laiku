@@ -44,6 +44,25 @@ public class PlanSetupRateLimitTests(PostgreSqlApiFactory factory)
         Assert.Equal(2, geocoding.SearchCalls);
     }
 
+    // Feature 015 spec FR-011: the application's own "Too many requests" is no service failure, so it is not recorded.
+    [Fact]
+    public async Task RefusedRequest_RecordsNoServiceError()
+    {
+        var geocoding = new FakeGeocodingClient();
+        var text = $"Limit{Guid.NewGuid():N}";
+        geocoding.ScriptFailure(text, FailureKind.Network);
+        await using var host = CreateHost(geocoding, permitLimit: "1");
+        using var client = CreateClient(host);
+        var lastId = await ServiceErrorRows.LastIdAsync(factory);
+
+        using var failed = await client.GetAsync($"/api/locations?query={text}");
+        using var refused = await client.GetAsync($"/api/locations?query={text}");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.Single(await ServiceErrorRows.AddedAfterAsync(factory, lastId));
+    }
+
     [Fact]
     public async Task CheckOverTheLimit_IsRefusedToo()
     {

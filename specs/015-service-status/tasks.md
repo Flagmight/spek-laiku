@@ -156,18 +156,18 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Backend for User Story 2
 
-- [ ] T012 [US2] In `backend/src/SpekLaiku.Api/Services/WeatherForecastService.cs`:
+- [x] T012 [US2] In `backend/src/SpekLaiku.Api/Services/WeatherForecastService.cs`:
   - add `IServiceErrorRecorder errorRecorder` to the constructor;
   - wrap only the `forecastClient.GetAsync(...)` call in `try { … } catch (ExternalServiceException failure) { await errorRecorder.RecordAsync(failure, server: null); throw; }`;
   - leave the cached path unchanged (a cached answer records nothing);
   - add a comment line citing feature 015 FR-009.
-- [ ] T013 [US2] In `backend/src/SpekLaiku.Api/Services/LocationSearchService.cs`, do the same for `geocodingClient.SearchAsync` in `SearchAsync` and for `geocodingClient.GetAsync` in `FindAsync`.
-- [ ] T014 [US2] In `backend/src/SpekLaiku.Api/Services/MapPlacesSearchService.cs`:
+- [x] T013 [US2] In `backend/src/SpekLaiku.Api/Services/LocationSearchService.cs`, do the same for `geocodingClient.SearchAsync` in `SearchAsync` and for `geocodingClient.GetAsync` in `FindAsync`.
+- [x] T014 [US2] In `backend/src/SpekLaiku.Api/Services/MapPlacesSearchService.cs`:
   - add `IServiceErrorRecorder errorRecorder`;
   - in the existing `catch (ExternalServiceException failure) when (failure.Service == ExternalService.MapData)`, call `await errorRecorder.RecordAsync(failure, server.Role)` before `lastFailure = failure;`;
   - do not record the "no time left" case or the final rethrow (research section 2);
   - update the class comment.
-- [ ] T015 [US2] Update the unit tests in `backend/tests/SpekLaiku.UnitTests/`:
+- [x] T015 [US2] Update the unit tests in `backend/tests/SpekLaiku.UnitTests/`:
   - **Construction sites**: pass a `RecordingServiceErrorRecorder` everywhere the three services are built by hand: `WeatherForecastServiceTests`, `LocationSearchServiceTests`, `MapPlacesSearchServiceTests`, `NearbyPlacesServiceTests`, `PlanForecastServiceTests`, `PlanPlacesServiceTests`, `PlanRecheckServiceTests`, `PlanSetupServiceTests`, and any other the compiler finds.
   - **New tests**:
     - a forecast failure records once, with `Server` null, and the same exception is rethrown;
@@ -177,11 +177,17 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - both servers failing records `Main` then `Fallback` and throws the last failure;
     - a cancelled request (`OperationCanceledException`) records nothing;
     - "no time left" records nothing.
-- [ ] T016 [US2] Create `backend/src/SpekLaiku.Api/Controllers/AdminServiceStatusController.cs`:
+  - Result (2026-11-30): 10 construction sites updated. There are 14 new tests:
+    - **Map data**: 7 tests (main answers; main fails then fallback answers; both fail; cancelled; another service's failure; no time for the fallback; no time at start).
+    - **Forecast**: 3 tests (failure recorded and rethrown unchanged, cached, cancelled).
+    - **Location search**: 4 tests (search failure, lookup failure, cached, cancelled).
+
+    The cancelled tests needed the `OnCall` action that T027 plans for the forecast and geocoding recording clients, so it was added here. `LocationSearchService` wraps both client calls in one private `RecordingFailuresAsync` helper.
+- [x] T016 [US2] Create `backend/src/SpekLaiku.Api/Controllers/AdminServiceStatusController.cs`:
   - `[ApiController]`, `[Route("api/admin")]`, `[Authorize(Policy = AuthorizationPolicies.ActiveAdministrator)]`, with the `ProducesResponseType` attributes of `AdminAccountsController` (401, 403, 500);
   - built from `(ServiceErrorListService errors, IMapper mapper)`;
   - `[HttpGet("service-errors")]` returns `Ok(mapper.Map<ServiceErrorListResponse>(await errors.ListRecentAsync(cancellationToken)))`.
-- [ ] T017 [US2] Add the integration tests in `backend/tests/SpekLaiku.IntegrationTests/`:
+- [x] T017 [US2] Add the integration tests in `backend/tests/SpekLaiku.IntegrationTests/`:
   - **`ServiceErrorsEndpointTests.cs`**, as an Active Administrator:
     - newest first, the fields as in the contract, `server` `null` for non-map services;
     - with 51 rows in the last 30 days (seeded at a unique clock range), 50 errors and `total` at least 51, and the oldest seeded row not in the list;
@@ -195,7 +201,17 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     5. A rate-limited request (429 from the API's own limiter) adds no row. Use `factory.WithWebHostBuilder(b => b.UseSetting("RateLimiting:PlanSetup:PermitLimit", "1"))`, as `PlanSetupRateLimitTests.cs` does: send two location searches whose fake answer fails, and check that only the first adds a row.
     6. A database failure while recording (interceptor as in T009) leaves the user's answer an unchanged 503.
     7. No stored row contains the test's position, dates, search text or the user's id. Read the whole row of each, and compare against those values.
-- [ ] T018 [P] [US2] Create `frontend/src/stores/useServiceErrorsStore.ts`:
+  - Done differently (2026-11-30). The recording tests were added to the test classes that already build each failing request, instead of a new `ServiceErrorRecordingTests.cs` that would have copied their helpers:
+    - tests 1 and 7: `PlanForecastFailureTests`, which also covers a location lookup failure;
+    - tests 2 and 7: `LocationsEndpointTests`, plus a successful search recording nothing;
+    - tests 3 and 4: `MapDataFallbackTests`;
+    - test 5: `PlanSetupRateLimitTests`;
+    - test 6: `ServiceErrorRetentionTests`, which has the interceptor.
+
+    The shared helper `ServiceErrorRows.cs` reads the rows a test added: the rows with an id above the highest before the request.
+  - **`ServiceErrorsEndpointTests`**: 4 tests. Each moves the shared clock to a time of its own years ahead, so no other test's rows are within its 30 days, then removes its rows and restores the clock.
+  - **Fix made while testing**: `OnlyTheNewest500AreKept` (T009) now removes its 500 seeded rows when it finishes. Otherwise a full table pruned the rows that later tests record at an earlier test-clock time. In production the clock only moves forward, so this cannot happen there.
+- [x] T018 [P] [US2] Create `frontend/src/stores/useServiceErrorsStore.ts`:
   - states `idle | loading | loaded | error`, with `total`, `errors` and `controller`;
   - `load()` aborts the previous request and uses `startTimeout` (10 s);
   - `reset()`;
@@ -203,18 +219,18 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - export `loadingErrorsMessage = "Loading recent errors…"` and `errorsLoadFailedMessage = formatErrorMessage("Recent errors could not be read.")`.
 
   Reset it in `tests/setup.ts`. Add `tests/useServiceErrorsStore.test.ts` covering loading, loaded, error, Retry, abort after 10 s, 401 and 403.
-- [ ] T019 [US2] Create `frontend/src/components/serviceErrorsSection.tsx`, a `<section aria-labelledby>` with an h2 "Recent errors":
+- [x] T019 [US2] Create `frontend/src/components/serviceErrorsSection.tsx`, a `<section aria-labelledby>` with an h2 "Recent errors":
   - **Status region**: always present, saying "Loading recent errors…" while loading.
   - **Error state**: the error message and **Retry**.
   - **Empty state**: "No service errors in the last 30 days."
   - **List**: a table `class="saved-plans service-list"` with the caption "Recent service errors" (visually hidden) and the columns Time, Service, Server and Problem. Each cell on phones has a `cell-label` ("Service: ", "Server: ", "Problem: "), and the time cell is the row header.
   - **More than 50**: "Showing the 50 most recent of {total} errors from the last 30 days."
   - The texts come from `serviceText.ts` and `formatErrorTime`.
-- [ ] T020 [US2] Create the page and its route:
+- [x] T020 [US2] Create the page and its route:
   - **`frontend/src/pages/ServiceStatusPage.tsx`**: `usePageTitle("Service status")`, the h1 "Service status", and `ServiceErrorsSection`. It loads the errors on mount and resets on unmount.
   - **Route**: `admin/status` in `components/appRoutes.tsx`, inside `SignedInOnly` and `AdministratorOnly`, like `admin/users`.
   - Phase 4 adds the Services section above Recent errors.
-- [ ] T021 [US2] Create `frontend/src/tests/ServiceStatusPage.test.tsx`, with a `describe("Recent errors")`:
+- [x] T021 [US2] Create `frontend/src/tests/ServiceStatusPage.test.tsx`, with a `describe("Recent errors")`:
   - the heading and tab title;
   - the loading text announced;
   - a list with Lithuanian times ("Mon 30 Nov 2026 at 14:05" for `2026-11-30T12:05:00Z`), "Weather forecast (Open-Meteo)", "Map data" with "Main", and "Unexpected answer: status 503" or "No answer in time";
@@ -223,7 +239,11 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - the error with Retry, which loads again.
 
   The tests route `GET /api/admin/service-status` to a never-answering promise until Phase 4.
-- [ ] T022 [US2] Run the full backend and frontend checks. All must pass.
+- [x] T022 [US2] Run the full backend and frontend checks. All must pass.
+  - Result (2026-11-30): all passing.
+    - **Backend**: build with 0 warnings, **856 unit** (+14) and **545 integration** (+12) tests, format clean.
+    - **Frontend**: lint and `format:check` clean, **104 files and 1568 tests** (+13), build clean.
+    - **T018 note**: on 401 and 403 the store refreshes the current user, exactly as `useAdminAccountsStore` does, and the route guards then send the user on.
 
 **Checkpoint**: Failures are recorded and listed. Stop for review.
 

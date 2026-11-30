@@ -195,7 +195,7 @@ public sealed class NearbyPlacesServiceTests : IDisposable
     private NearbyPlacesService CreateService() =>
         new(
             new MapPlacesSearchService(
-                client, Options.Create(new MapDataOptions()), NullLogger<MapPlacesSearchService>.Instance),
+                client, Options.Create(new MapDataOptions()), NullLogger<MapPlacesSearchService>.Instance, new RecordingServiceErrorRecorder()),
             cache,
             new ForecastPeriod(clock),
             Options.Create(new PlacesOptions()));

@@ -14,6 +14,7 @@ public sealed class WeatherForecastServiceTests : IDisposable
     private readonly FixedTimeProvider clock = new(DateTimeOffset.Parse("2026-11-10T10:00:00Z"));
     private readonly RecordingForecastClient client = new();
     private readonly MemoryCache cache = new(new MemoryCacheOptions());
+    private readonly RecordingServiceErrorRecorder errors = new();
     private readonly WeatherForecastService service;
 
     public WeatherForecastServiceTests()
@@ -22,7 +23,8 @@ public sealed class WeatherForecastServiceTests : IDisposable
             client,
             cache,
             new ForecastPeriod(clock),
-            Options.Create(new ForecastOptions()));
+            Options.Create(new ForecastOptions()),
+            errors);
     }
 
     [Fact]
@@ -95,6 +97,43 @@ public sealed class WeatherForecastServiceTests : IDisposable
         await service.GetAsync(Vilnius, CancellationToken.None);
 
         Assert.Equal(2, client.Calls.Count);
+    }
+
+    // Feature 015 spec FR-009, FR-011.
+    [Fact]
+    public async Task GetAsync_Failure_IsRecordedOnceAndRethrownUnchanged()
+    {
+        var failure = new ExternalServiceException(ExternalService.Forecast, FailureKind.UnexpectedStatus, 503);
+        client.Failure = failure;
+
+        var thrown = await Assert.ThrowsAsync<ExternalServiceException>(
+            () => service.GetAsync(Vilnius, CancellationToken.None));
+
+        Assert.Same(failure, thrown);
+        var (recorded, server) = Assert.Single(errors.Recorded);
+        Assert.Same(failure, recorded);
+        Assert.Null(server);
+    }
+
+    [Fact]
+    public async Task GetAsync_CachedAnswer_RecordsNothing()
+    {
+        await service.GetAsync(Vilnius, CancellationToken.None);
+        client.Failure = new ExternalServiceException(ExternalService.Forecast, FailureKind.Timeout);
+
+        await service.GetAsync(Vilnius, CancellationToken.None);
+
+        Assert.Empty(errors.Recorded);
+    }
+
+    [Fact]
+    public async Task GetAsync_CancelledRequest_RecordsNothing()
+    {
+        client.OnCall = () => throw new OperationCanceledException();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => service.GetAsync(Vilnius, CancellationToken.None));
+
+        Assert.Empty(errors.Recorded);
     }
 
     public void Dispose() => cache.Dispose();

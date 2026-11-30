@@ -171,6 +171,43 @@ public class MapDataFallbackTests(PostgreSqlApiFactory factory)
         }
     }
 
+    // Feature 015 spec FR-009: the main server's failure is recorded although the user got places from the fallback.
+    [Fact]
+    public async Task MainFailsAndFallbackAnswers_RecordsTheMainServersFailure()
+    {
+        var place = ScriptPlaceWithMuseums();
+        factory.MapPlaces.ScriptFailure(place.Latitude, place.Longitude, FailureKind.UnexpectedStatus, MapDataServerRole.Main);
+        var categoryId = await AddCategoryAsync("Indoor");
+        var lastId = await ServiceErrorRows.LastIdAsync(factory);
+
+        await using var host = WithFallback();
+        var (status, _) = await PostAsync(host, PlacesPath, PlacesRequest(place.Id, categoryId));
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var row = Assert.Single(await ServiceErrorRows.AddedAfterAsync(factory, lastId));
+        Assert.Equal(ExternalService.MapData, row.Service);
+        Assert.Equal(MapDataServerRole.Main, row.Server);
+        Assert.Equal(FailureKind.UnexpectedStatus, row.Kind);
+    }
+
+    [Fact]
+    public async Task BothFail_RecordsEachServer()
+    {
+        var place = ScriptPlaceWithMuseums();
+        factory.MapPlaces.ScriptFailure(place.Latitude, place.Longitude, FailureKind.Timeout, MapDataServerRole.Main);
+        factory.MapPlaces.ScriptFailure(place.Latitude, place.Longitude, FailureKind.Network, MapDataServerRole.Fallback);
+        var categoryId = await AddCategoryAsync("Indoor");
+        var lastId = await ServiceErrorRows.LastIdAsync(factory);
+
+        await using var host = WithFallback();
+        var (status, _) = await PostAsync(host, PlacesPath, PlacesRequest(place.Id, categoryId));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
+        Assert.Equal(
+            [(MapDataServerRole.Main, FailureKind.Timeout), (MapDataServerRole.Fallback, FailureKind.Network)],
+            (await ServiceErrorRows.AddedAfterAsync(factory, lastId)).Select(row => (row.Server!.Value, row.Kind)));
+    }
+
     // --- helpers ---
 
     private (int Main, int Fallback) RoleCalls() =>

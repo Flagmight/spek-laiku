@@ -11,12 +11,15 @@ namespace SpekLaiku.Api.Services;
 /// Each attempt gets the server's waiting time or what is left of the request's deadline, whichever is shorter;
 /// with less than <see cref="RequestDeadline.ShortestAttempt"/> left, no further server is contacted (FR-007).
 /// When every attempt fails, the last failure is thrown (FR-012); when no server could be contacted at all, the
-/// failure is a timeout. Each failed attempt has already been logged by the client with its server role (FR-013).
+/// failure is a timeout. Each failed attempt has already been logged by the client with its server role (FR-013), and is
+/// recorded with that role for the Service status page, also when the fallback then answers (feature 015 spec FR-009).
+/// Not contacting a server for lack of time is no server's failure, so it is only logged.
 /// </summary>
 public sealed class MapPlacesSearchService(
     IMapPlacesClient client,
     IOptions<MapDataOptions> options,
-    ILogger<MapPlacesSearchService> logger)
+    ILogger<MapPlacesSearchService> logger,
+    IServiceErrorRecorder errorRecorder)
 {
     /// <summary>
     /// The places within <paramref name="radiusKm"/> of the position that have at least one of the
@@ -50,6 +53,7 @@ public sealed class MapPlacesSearchService(
             }
             catch (ExternalServiceException failure) when (failure.Service == ExternalService.MapData)
             {
+                await errorRecorder.RecordAsync(failure, server.Role);
                 lastFailure = failure;
             }
         }

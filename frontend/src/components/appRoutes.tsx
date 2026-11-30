@@ -11,6 +11,7 @@ import { PlanDetailsPage } from "../pages/PlanDetailsPage"
 import { PlanSetupPage } from "../pages/PlanSetupPage"
 import { ScheduleOverviewPage } from "../pages/ScheduleOverviewPage"
 import { RegisterPage } from "../pages/RegisterPage"
+import { ServiceStatusPage } from "../pages/ServiceStatusPage"
 import { UserAccountsPage } from "../pages/UserAccountsPage"
 import { AdministratorOnly } from "./administratorOnly"
 import { Layout } from "./layout"
@@ -100,6 +101,16 @@ export function AppRoutes() {
               <RegisteredUserOnly>
                 <AccountPage />
               </RegisteredUserOnly>
+            </SignedInOnly>
+          }
+        />
+        <Route
+          path="admin/status"
+          element={
+            <SignedInOnly>
+              <AdministratorOnly>
+                <ServiceStatusPage />
+              </AdministratorOnly>
             </SignedInOnly>
           }
         />
