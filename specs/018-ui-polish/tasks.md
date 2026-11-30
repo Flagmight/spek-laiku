@@ -237,7 +237,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Implementation for User Story 3
 
-- [ ] T021 [US3] In `frontend/src/pages/ScheduleOverviewPage.tsx`:
+- [x] T021 [US3] In `frontend/src/pages/ScheduleOverviewPage.tsx`:
   - Add `const saved = useSavePlanStore((state) => state.status === "saved")`.
   - Give the bottom `<p>` the class `step-actions`.
   - Render `<Link to={saved ? "/plans" : "/plan/places"} className="button-link">{saved ? "Back to My plans" : "Back"}</Link>`.
@@ -246,12 +246,14 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Tests for User Story 3
 
-- [ ] T022 [US3] Add tests in `frontend/src/tests/ScheduleOverviewPage.test.tsx`, in a `describe("Back after saving (feature 018)")`. Reuse the existing save-plan setup of that file and use `renderAppWithLocation`:
+- [x] T022 [US3] Add tests in `frontend/src/tests/ScheduleOverviewPage.test.tsx`, in a `describe("Back after saving (feature 018)")`. Reuse the existing save-plan setup of that file and use `renderAppWithLocation`:
+  - Done differently (2026-11-30): the save flow and its routes are tested in `frontend/src/tests/savePlanSection.test.tsx`, not `ScheduleOverviewPage.test.tsx`, so the four tests are there, in `describe("Back after saving (feature 018)")`. The first test also checks the `step-actions` class on the link's row. The existing "goes Back to places and forecast" navigation test still passes unchanged.
   1. Before saving, the link "Back" goes to `/plan/places`.
   2. After "✓ Success: Plan saved.", there is no link named exactly "Back". The link "Back to My plans" goes to `/plans`, and My plans lists the saved plan (`GET /api/plans` handler).
   3. When saving changes to a saved plan (the feature 011 edit flow, "✓ Success: Changes saved."), the link is "Back to My plans".
   4. When the save fails with a server error, the link stays "Back" to `/plan/places`.
-- [ ] T023 [US3] Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass.
+- [x] T023 [US3] Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass.
+  - Result (2026-11-30): lint, `format:check` and build clean; **100 files, 1510 tests** pass (1506 + 4 from T022).
 
 **Checkpoint**: User Stories 1 to 3 work. Stop for review.
 

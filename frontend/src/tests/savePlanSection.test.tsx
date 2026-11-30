@@ -626,3 +626,73 @@ describe("SavePlanSection while editing a saved plan", () => {
     ).toBeInTheDocument()
   })
 })
+
+describe("Back after saving (feature 018)", () => {
+  const myPlans = { "GET /api/plans": () => jsonResponse(200, [savedPlan]) }
+
+  function backLink() {
+    return screen.getByRole("link", { name: /^Back/ })
+  }
+
+  it("goes back to Places and forecast before the plan is saved", async () => {
+    render(() => jsonResponse(201, savedPlan))
+    await screen.findByRole("button", { name: "Save plan" })
+
+    expect(backLink()).toHaveTextContent(/^Back$/)
+    expect(backLink()).toHaveAttribute("href", "/plan/places")
+    expect(backLink().parentElement).toHaveClass("step-actions")
+  })
+
+  it("offers Back to My plans after the plan is saved, and opens it with the plan listed", async () => {
+    const { user, currentLocation } = render(
+      () => jsonResponse(201, savedPlan),
+      undefined,
+      myPlans,
+    )
+    const field = await openForm(user)
+    await user.type(field, "Weekend in Kaunas")
+    await user.click(screen.getByRole("button", { name: "Save" }))
+    await screen.findByText(/✓ Success: Plan saved\./)
+
+    expect(screen.queryByRole("link", { name: "Back" })).toBeNull()
+    const back = screen.getByRole("link", { name: "Back to My plans" })
+    expect(back).toHaveAttribute("href", "/plans")
+    await user.click(back)
+
+    await waitFor(() => expect(currentLocation()).toBe("/plans"))
+    expect(
+      await screen.findByRole("rowheader", { name: "Weekend in Kaunas" }),
+    ).toBeInTheDocument()
+  })
+
+  it("offers Back to My plans after changes to a saved plan are saved", async () => {
+    usePlanEditStore.getState().start({
+      planId: savedPlan.id,
+      planName: "Weekend in Kaunas",
+      ownerEmail: "user@example.com",
+    })
+    const { user } = render(() => jsonResponse(201, savedPlan), undefined, {
+      [`PUT /api/plans/${savedPlan.id}`]: () => jsonResponse(200, savedPlan),
+    })
+    await user.click(
+      await screen.findByRole("button", { name: "Save changes" }),
+    )
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+    await screen.findByText(/✓ Success: Changes saved\./)
+
+    expect(
+      screen.getByRole("link", { name: "Back to My plans" }),
+    ).toHaveAttribute("href", "/plans")
+  })
+
+  it("keeps Back to Places and forecast when saving fails", async () => {
+    const { user } = render(() => jsonResponse(500))
+    const field = await openForm(user)
+    await user.type(field, "Weekend")
+    await user.click(screen.getByRole("button", { name: "Save" }))
+    await screen.findByText(/Error: Plan could not be saved\. Try again\./)
+
+    expect(backLink()).toHaveTextContent(/^Back$/)
+    expect(backLink()).toHaveAttribute("href", "/plan/places")
+  })
+})

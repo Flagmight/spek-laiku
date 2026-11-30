@@ -23,6 +23,9 @@ export function ScheduleOverviewPage() {
   const generate = usePlanScheduleStore((state) => state.generate)
   const retry = usePlanScheduleStore((state) => state.retry)
   const reset = usePlanScheduleStore((state) => state.reset)
+  // "saved" is set only by a successful save in this visit, of a new plan or of changes; the store is reset when
+  // the page opens and closes (feature 018 FR-010, research section 7).
+  const saved = useSavePlanStore((state) => state.status === "saved")
 
   useEffect(() => {
     if (!setup || !activities) {
@@ -85,9 +88,9 @@ export function ScheduleOverviewPage() {
           onGenerateAgain={generateAgain}
         />
       )}
-      <p>
-        <Link to="/plan/places" className="button-link">
-          Back
+      <p className="step-actions">
+        <Link to={saved ? "/plans" : "/plan/places"} className="button-link">
+          {saved ? "Back to My plans" : "Back"}
         </Link>
       </p>
     </>
