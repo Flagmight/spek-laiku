@@ -86,6 +86,7 @@ export function PlanActivitiesSummary({
                     )?.places
                   }
                   radiusKm={places?.radiusKm ?? 0}
+                  activityId={activity.id}
                   activityName={names[activity.id]}
                   onRemove={() => remove(activity)}
                   onChange={() => change(activity)}

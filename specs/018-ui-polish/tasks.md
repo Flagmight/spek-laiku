@@ -160,7 +160,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Implementation for User Story 2
 
-- [ ] T013 [US2] Create `frontend/src/components/nearbyPlacesList.tsx`, exporting `NearbyPlacesList`:
+- [x] T013 [US2] Create `frontend/src/components/nearbyPlacesList.tsx`, exporting `NearbyPlacesList`:
   - **Props**: `places: NearbyPlace[]` (at least one), `activityName: string` and `listId: string`.
   - **State**: `const [open, setOpen] = useState(false)`.
   - **Markup**:
@@ -173,40 +173,57 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     </div>
     ```
   - **Comment**: one short comment citing spec FR-006 and research section 5. It is mounted only when places exist, so it starts collapsed, also after a Retry.
-- [ ] T014 [US2] In `frontend/src/components/activityPlaces.tsx`:
+- [x] T014 [US2] In `frontend/src/components/activityPlaces.tsx`:
   - Change the `places.length > 0` branch to render `<NearbyPlacesList places={places} activityName={activityName} listId={…} />`.
   - Add an `activityId: string` prop, passed as `activity.id` from `frontend/src/components/planActivitiesSummary.tsx`, and use `listId={`places-${activityId}`}`.
   - The loading, unavailable and no-place branches keep `<h3>Places</h3>` and their content unchanged.
   - Remove the now-unused `PlaceListItem` import.
   - Update the comment to mention the toggle (feature 018).
-- [ ] T015 [P] [US2] In `frontend/src/pages/PlacesAndForecastPage.tsx`, add `className="step-actions"` to the `<p>` that holds "Generate schedule" and "Back". In `frontend/src/styles.css`, add these rules:
+- [x] T015 [P] [US2] In `frontend/src/pages/PlacesAndForecastPage.tsx`, add `className="step-actions"` to the `<p>` that holds "Generate schedule" and "Back". In `frontend/src/styles.css`, add these rules:
   - `.step-actions { display: flex; flex-direction: column; gap: 8px; }`;
   - inside the existing `@media (min-width: 40em)` block, `.step-actions { flex-direction: row; flex-wrap: wrap; align-items: center; }`.
 
   This is a small phone layout change (analysis C3). Today the two are inline at every width, because only `form button` is full width on phones and this row is not in a form. Now they become full width and stacked on phones, as `docs/ux-design.md` section 8 requires ("Buttons: Full width, stacked"), and stay sized to their text from 40em.
-- [ ] T016 [US2] After T015, in `frontend/src/styles.css`, add `.places-hint { margin-top: 0; }`, so the hint sits under its heading. Nothing else. It is not [P], because T015 edits the same file.
+  - Done with one addition (2026-11-30): `.step-actions .button-link { justify-content: center; }`, so the stretched Back link centres its text on phones like the button above it.
+- [x] T016 [US2] After T015, in `frontend/src/styles.css`, add `.places-hint { margin-top: 0; }`, so the hint sits under its heading. Nothing else. It is not [P], because T015 edits the same file.
 
 ### Tests for User Story 2
 
-- [ ] T017 [US2] Adapt the existing tests that read places or "View on map", so they open the toggle first with `openPlaces`:
+- [x] T017 [US2] Adapt the existing tests that read places or "View on map", so they open the toggle first with `openPlaces`:
   - `frontend/src/tests/PlacesAndForecastPage.test.tsx`;
   - `frontend/src/tests/keyboard.test.tsx`;
   - `frontend/src/tests/accessibility.test.tsx`;
   - `frontend/src/tests/responsive.test.tsx`.
 
   Tests that assert there are *no* place links (no-place, unavailable) stay as they are. A tab-order test now expects "Places (N), <name>" where the first "View on map" was, with the links after it when open. Keep every existing assertion.
-- [ ] T018 [US2] Add new tests in `frontend/src/tests/PlacesAndForecastPage.test.tsx`, in a `describe("Places toggle (feature 018)")`:
+  - Result (2026-11-30): 12 tests failed after T014. Each now opens the toggle first, and no assertion was removed or loosened.
+    - **`PlacesAndForecastPage.test.tsx`**:
+      - The `placesList` helper opens the toggle with `fireEvent` and returns the list it controls.
+      - Three tests that read place names from an activity's text call `openPlaces`.
+      - The indoor test's "only level 3 heading" check now expects "▸Places (2)" instead of "Places".
+    - **`keyboard.test.tsx`**:
+      - The step's documented order includes each "Places (N)" toggle before its map links.
+      - The page-order test now reaches the closed toggle first, checks that no map link is there, and opens it with Enter. This is stronger than before.
+    - **`accessibility.test.tsx`**:
+      - The heading test now checks that Kayaking's level 3 heading holds the closed "Places (2), Kayaking" button, and that Museum's (no place) is the plain "Places".
+      - The map-link name test opens the toggle first.
+    - **`responsive.test.tsx`**: the map-link target test opens the toggle first.
+- [x] T018 [US2] Add new tests in `frontend/src/tests/PlacesAndForecastPage.test.tsx`, in a `describe("Places toggle (feature 018)")`:
   1. An activity with places shows a level-3 heading that contains the button "Places (N), <name>" with `aria-expanded="false"`, the hint text, the activity summary line, the forecast result and "Show forecast details, <name>", and no "View on map" link in that activity's section.
   2. Opening sets `aria-expanded="true"`, the arrow text changes to "▾", and the places list shows the same names, distance text and links as before. Closing hides them again.
   3. One place gives "Places (1), <name>".
   4. The no-place, unavailable and "Getting nearby places…" states show the heading "Places" and no toggle button.
   5. With two activities with places, opening the first and then removing the second keeps the first open.
   6. The row with "Generate schedule" and "Back" has the class `step-actions`.
-- [ ] T019 [US2] Add to `frontend/src/tests/responsive.test.tsx`:
+  - Result (2026-11-30): 7 tests:
+    - **Scenario 4**: covered by two new tests, for no place and unavailable. The "Getting nearby places…" state with the plain "Places" heading was already covered by the existing Retry test (its `placesAreas` helper finds headings named exactly "Places"), so it is not repeated.
+    - **Scenario 5**: built with Cycling (with places) and Museum (no place), because only an activity without a place can be removed on step 3.
+- [x] T019 [US2] Add to `frontend/src/tests/responsive.test.tsx`:
   - `.step-actions` has `gap: 8px` and `flex-direction: column` outside the media query, and `flex-direction: row` inside `@media (min-width: 40em)`;
   - `button.link-button` and `.places-toggle` have `min-height: 44px`;
   - the `button.link-button` rule comes after `.activity-selection-layout button` in the stylesheet.
-- [ ] T020 [US2] Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass.
+- [x] T020 [US2] Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass.
+  - Result (2026-11-30): lint, `format:check` and build are clean. **100 files and 1506 tests** pass: 1495, plus 7 from T018 and 4 from T019.
 
 **Checkpoint**: User Stories 1 and 2 work. Stop for review.
 

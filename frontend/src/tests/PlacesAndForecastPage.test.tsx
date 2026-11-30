@@ -13,6 +13,7 @@ import { usePlanPlacesStore } from "../stores/usePlanPlacesStore"
 import { usePlanSetupStore } from "../stores/usePlanSetupStore"
 import type { CheckedPlanActivity, PlanCategory } from "../types/planActivity"
 import type { PlanForecast } from "../types/planForecast"
+import type { NearbyPlace } from "../types/planPlaces"
 import type { PlanLocation } from "../types/planSetup"
 import {
   answerForecast,
@@ -27,6 +28,7 @@ import {
   nemunoSlipway,
   planPlaces,
 } from "./placesFixtures"
+import { openPlaces } from "./planToggles"
 import { jsonResponse, renderAppWithLocation, routeFetch } from "./renderApp"
 import type { RecordedRequest } from "./renderApp"
 
@@ -502,12 +504,13 @@ describe("Places and forecast page: the forecast", () => {
     expect(region).toHaveTextContent(
       "Weather does not affect this indoor activity. Every hour from 06:00 to 22:00 is suitable.",
     )
-    // No date entries: the only level 3 heading is the activity's "Places" (feature 007 FR-017).
+    // No date entries: the only level 3 heading is the activity's "Places (N)" toggle (feature 007 FR-017,
+    // feature 018 FR-006).
     expect(
       within(region)
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual(["Places"])
+    ).toEqual(["▸Places (2)"])
     expect(region).not.toHaveTextContent("Sunrise")
   })
 })
@@ -873,13 +876,14 @@ describe("Places and forecast page: the places", () => {
   }
 
   // The activity's list of places, the list right after its "Places" heading.
+  // Opens the activity's "Places (N)" toggle without moving focus and returns what it shows (feature 018 FR-006).
   function placesList(activityName: string) {
     const region = within(screen.getByRole("region", { name: activityName }))
-    const placesHeading = region.getByRole("heading", {
-      level: 3,
-      name: "Places",
-    })
-    return placesHeading.nextElementSibling as HTMLElement
+    const toggle = region.getByRole("button", { name: /^Places \(\d+\), / })
+    if (toggle.getAttribute("aria-expanded") === "false") {
+      fireEvent.click(toggle)
+    }
+    return document.getElementById(toggle.getAttribute("aria-controls")!)!
   }
 
   // A request that waits until the test answers it.
@@ -933,9 +937,9 @@ describe("Places and forecast page: the places", () => {
       } else {
         places.answer(placesAnswer)
       }
-      expect(
-        await screen.findByRole("list", { name: "Plan activities" }),
-      ).toHaveTextContent("Nemuno slipway")
+      const list = await screen.findByRole("list", { name: "Plan activities" })
+      await openPlaces("Cycling")
+      expect(list).toHaveTextContent("Nemuno slipway")
       expect(screen.getByText(/Suitable hours/)).toBeInTheDocument()
       expect(status()).not.toHaveTextContent("Getting")
     },
@@ -1086,6 +1090,7 @@ describe("Places and forecast page: the places", () => {
       within(status()).getByRole("button", { name: "Retry" }),
     ).toBeInTheDocument()
     expect(status()).toHaveTextContent("Places updated at 14:05")
+    await openPlaces("Cycling")
     expect(screen.getByRole("region", { name: "Cycling" })).toHaveTextContent(
       "Nemuno slipway",
     )
@@ -1167,6 +1172,7 @@ describe("Places and forecast page: no place found", () => {
       screen.getByRole("heading", { level: 2, name: "Museum" }),
     ).toHaveFocus()
     const museumRegion = screen.getByRole("region", { name: "Museum" })
+    await openPlaces("Museum")
     expect(museumRegion).toHaveTextContent("Nemuno slipway")
     expect(museumRegion).toHaveTextContent("Suitable hours: 8 on 1 of 1 date.")
     expect(stepRequests(requests)).toHaveLength(before)
@@ -1895,5 +1901,177 @@ describe("Places and forecast page: when the places answer says the plan is out 
     expect(
       requests.filter((request) => request.path === "/api/plan-places"),
     ).toHaveLength(0)
+  })
+})
+
+describe("Places toggle (feature 018)", () => {
+  const hint =
+    "Places near your location where you can do this activity, nearest first."
+
+  function region(name: string) {
+    return screen.getByRole("region", { name })
+  }
+
+  function placesToggle(name: string, count = 2) {
+    return within(region(name)).getByRole("button", {
+      name: `Places (${count}), ${name}`,
+    })
+  }
+
+  function placesAnswer(placesByCategory: Record<string, NearbyPlace[]>) {
+    return () =>
+      jsonResponse(
+        200,
+        planPlaces(
+          ["category-cycling", "category-museum"],
+          {},
+          placesByCategory,
+        ),
+      )
+  }
+
+  it("shows a closed toggle with the hint, and the summary and forecast stay visible", async () => {
+    acceptSetup()
+    acceptActivities(cycling)
+    render()
+    await screen.findByText("Places updated at 14:05")
+
+    const cyclingRegion = within(region("Cycling"))
+    const toggle = placesToggle("Cycling")
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    expect(toggle).toHaveTextContent("▸Places (2)")
+    expect(toggle.closest("h3")).not.toBeNull()
+    expect(cyclingRegion.getByText(hint)).toBeInTheDocument()
+    expect(region("Cycling")).toHaveTextContent(
+      "Outdoor · 2.5 h · Requires daylight · Wind up to 10 m/s · Rain up to 0.5 mm/h · 5 to 30 °C",
+    )
+    expect(region("Cycling")).toHaveTextContent(/Suitable hours/)
+    expect(
+      cyclingRegion.getByRole("button", {
+        name: "Show forecast details, Cycling",
+      }),
+    ).toBeInTheDocument()
+    expect(
+      cyclingRegion.queryByRole("link", { name: /View on map/ }),
+    ).not.toBeInTheDocument()
+    expect(cyclingRegion.queryByText("Nemuno slipway")).not.toBeInTheDocument()
+  })
+
+  it("shows the same places as before when opened, and hides them when closed", async () => {
+    acceptSetup()
+    acceptActivities(cycling)
+    const user = userEvent.setup()
+    render()
+    await screen.findByText("Places updated at 14:05")
+
+    await user.click(placesToggle("Cycling"))
+
+    const toggle = placesToggle("Cycling")
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    expect(toggle).toHaveTextContent("▾Places (2)")
+    const list = document.getElementById(toggle.getAttribute("aria-controls")!)!
+    const items = within(list).getAllByRole("listitem")
+    expect(
+      items.map((item) => item.querySelector(".place-name")?.textContent),
+    ).toEqual(["Nemuno slipway", "Lampėdžių valčių nuleidimo vieta"])
+    expect(items[0]).toHaveTextContent("3.4 km away · Kaunas")
+    expect(
+      within(items[0]).getByRole("link", {
+        name: "View on map, Nemuno slipway (opens in a new tab)",
+      }),
+    ).toBeInTheDocument()
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    expect(within(list).queryAllByRole("listitem")).toHaveLength(0)
+  })
+
+  it("counts a single place", async () => {
+    acceptSetup()
+    acceptActivities(cycling)
+    render(answerForecast, {
+      "POST /api/plan-places": placesAnswer({
+        "category-cycling": [nemunoSlipway],
+      }),
+    })
+    await screen.findByText("Places updated at 14:05")
+
+    expect(placesToggle("Cycling", 1)).toHaveTextContent("Places (1)")
+  })
+
+  it("has no toggle for an activity without a place", async () => {
+    acceptSetup()
+    acceptActivities(cycling, museum)
+    render(answerForecast, {
+      "POST /api/plan-places": placesAnswer({ "category-cycling": [] }),
+    })
+    await screen.findByText("Places updated at 14:05")
+
+    const cyclingRegion = within(region("Cycling"))
+    expect(
+      cyclingRegion.getByRole("heading", { level: 3, name: "Places" }),
+    ).toBeInTheDocument()
+    expect(
+      cyclingRegion.queryByRole("button", { name: /^Places \(/ }),
+    ).not.toBeInTheDocument()
+    expect(cyclingRegion.queryByText(hint)).not.toBeInTheDocument()
+    expect(region("Cycling")).toHaveTextContent(
+      "✗ No place found within 30 km.",
+    )
+  })
+
+  it("has no toggle when the places could not be loaded", async () => {
+    acceptSetup()
+    acceptActivities(cycling)
+    render(answerForecast, {
+      "POST /api/plan-places": () =>
+        jsonResponse(503, { status: 503, service: "places" }),
+    })
+    await screen.findByText(/The map data service is unavailable/)
+
+    expect(
+      screen.queryByRole("button", { name: /^Places \(/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(region("Cycling")).getByRole("heading", {
+        level: 3,
+        name: "Places",
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it("keeps an open toggle open when another activity is removed", async () => {
+    acceptSetup()
+    acceptActivities(cycling, museum)
+    const user = userEvent.setup()
+    render(answerForecast, {
+      "POST /api/plan-places": placesAnswer({ "category-museum": [] }),
+    })
+    await screen.findByText("Places updated at 14:05")
+    await user.click(placesToggle("Cycling"))
+
+    await user.click(screen.getByRole("button", { name: "Remove, Museum" }))
+
+    expect(
+      screen.queryByRole("region", { name: "Museum" }),
+    ).not.toBeInTheDocument()
+    expect(placesToggle("Cycling")).toHaveAttribute("aria-expanded", "true")
+    expect(
+      within(region("Cycling")).getAllByRole("link", { name: /View on map/ }),
+    ).toHaveLength(2)
+  })
+
+  it("puts Generate schedule and Back in one spaced row", async () => {
+    acceptSetup()
+    acceptActivities(cycling)
+    render()
+    await screen.findByText("Places updated at 14:05")
+
+    const row = screen.getByRole("button", {
+      name: "Generate schedule",
+    }).parentElement!
+    expect(row).toHaveClass("step-actions")
+    expect(within(row).getByRole("link", { name: "Back" })).toBeInTheDocument()
   })
 })

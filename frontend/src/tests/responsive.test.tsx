@@ -20,6 +20,7 @@ import {
 import { forecastRoutes } from "./forecastFixtures"
 import { placesRoutes } from "./placesFixtures"
 import { acceptKayakingAndMuseum, placesStepRoutes } from "./placesStep"
+import { openPlaces } from "./planToggles"
 
 // jsdom applies stylesheet rules but does no layout, so these tests check the CSS rules
 // behind the 320 px requirements. The real size check is the manual quickstart step at 320 px.
@@ -863,6 +864,7 @@ describe("Places and forecast overview and places at 320 px", () => {
 
   it("lists the places without bullets, each map link a 44 × 44 px target", async () => {
     await renderStep()
+    await openPlaces("Kayaking")
 
     const link = screen.getByRole("link", {
       name: "View on map, Nemuno slipway (opens in a new tab)",
@@ -1375,5 +1377,35 @@ describe("Account page at 320 px", () => {
       expectTouchTarget(button)
     }
     expect(getComputedStyle(dialog).overflowWrap).toBe("anywhere")
+  })
+})
+
+describe("Step toggles and buttons (feature 018)", () => {
+  const wide = () => styles.slice(styles.indexOf("@media (min-width: 40em)"))
+  const narrow = () =>
+    styles.slice(0, styles.indexOf("@media (min-width: 40em)"))
+
+  it("stacks the step buttons full width with an 8 px gap on phones", () => {
+    expect(narrow()).toMatch(
+      /\.step-actions \{\s*display: flex;\s*flex-direction: column;\s*gap: 8px;/,
+    )
+  })
+
+  it("puts the step buttons in a row from 40em wide", () => {
+    expect(wide()).toMatch(
+      /\.step-actions \{\s*flex-direction: row;\s*flex-wrap: wrap;/,
+    )
+  })
+
+  it("keeps both toggles 44 × 44 px and sized to their text", () => {
+    expect(styles).toMatch(
+      /button\.link-button,\s*button\.places-toggle \{[^}]*width: auto;[^}]*min-height: 44px;[^}]*min-width: 44px;/,
+    )
+  })
+
+  it("lets the toggle rule win over the activity list's full-width buttons", () => {
+    expect(styles.indexOf("button.link-button")).toBeGreaterThan(
+      styles.indexOf(".activity-selection-layout button {"),
+    )
   })
 })

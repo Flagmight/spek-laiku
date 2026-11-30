@@ -18,7 +18,7 @@ import {
   withStatus,
 } from "./adminAccountsFixtures"
 import { openCategories } from "./planCategories"
-import { openAdvancedSettings } from "./planToggles"
+import { openAdvancedSettings, openPlaces } from "./planToggles"
 import {
   acceptMuseumPlan,
   longPlanName,
@@ -753,6 +753,8 @@ describe("keyboard use of the Places and forecast page", () => {
     const user = userEvent.setup()
     renderApp("/plan/places")
     await screen.findByText("Forecast updated at 14:05")
+    const kayakingPlaces = await openPlaces("Kayaking", user)
+    const museumPlaces = await openPlaces("Museum", user)
     await user.click(detailsButton("Show", "Kayaking"))
     await user.click(detailsButton("Show", "Museum"))
     // Start again from the top of the page.
@@ -766,10 +768,12 @@ describe("keyboard use of the Places and forecast page", () => {
       screen.getByRole("link", { name: "Register" }),
       screen.getByRole("link", { name: "Plan setup" }),
       screen.getByRole("link", { name: "Activities" }),
+      kayakingPlaces,
       ...mapLinks("Kayaking"),
       detailsButton("Hide", "Kayaking"),
       showButton(saturday, "Kayaking"),
       showButton(sunday, "Kayaking"),
+      museumPlaces,
       ...mapLinks("Museum"),
       detailsButton("Hide", "Museum"),
       showButton(saturday, "Museum"),
@@ -852,6 +856,18 @@ describe("keyboard use of the places and the overview", () => {
     const user = userEvent.setup()
     await renderStep()
     screen.getByRole("heading", { level: 2, name: "Kayaking" }).focus()
+
+    // The places start closed: the toggle comes first and Enter opens it (feature 018 FR-006).
+    await user.tab()
+    const kayakingPlaces = screen.getByRole("button", {
+      name: "Places (2), Kayaking",
+    })
+    expect(kayakingPlaces).toHaveFocus()
+    expect(
+      screen.queryByRole("link", { name: /View on map/ }),
+    ).not.toBeInTheDocument()
+    await user.keyboard("{Enter}")
+    expect(kayakingPlaces).toHaveAttribute("aria-expanded", "true")
 
     const expected = [
       screen.getByRole("link", {

@@ -691,6 +691,11 @@ fieldset.plan-activity h3 {
   list-style: none;
 }
 
+/* The sentence under "Places (N)" that says what the places are (feature 018 FR-006). */
+.places-hint {
+  margin-top: 0;
+}
+
 .places-list li {
   padding: 4px 0;
 }
@@ -743,6 +748,18 @@ fieldset.plan-activity h3 {
 
 .saved-plans td button {
   margin: 4px 4px 0 0;
+}
+
+/* The buttons at the end of a plan step, such as Generate schedule and Back (feature 018 FR-009): stacked and
+   full width on phones (docs/ux-design.md section 8), in a row with an 8 px gap on wider screens. */
+.step-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.step-actions .button-link {
+  justify-content: center;
 }
 
 .saved-plans td button,
@@ -883,6 +900,12 @@ fieldset.plan-activity h3 {
 
   .plan-actions .plan-recalculate {
     flex-basis: auto;
+  }
+
+  .step-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
   }
 
   .form-actions {
