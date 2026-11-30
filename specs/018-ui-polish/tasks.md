@@ -376,7 +376,15 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
        - **Test**: the responsive test now checks that no `nowrap` is in the 64em block and that `.row-actions` wraps. Research section 8.4, plan.md and T026 are updated.
     4. **Nit**: the comment on `finish` in `planActivitiesForm.tsx` said every field is already on the page. It now says that a limit field appears in the render caused by the store's update, and that the Advanced settings tests check this.
   - **Checks after the fixes**: frontend lint, `format:check` and build are clean, and **100 files and 1524 tests** pass (1522 + 2). The backend is unchanged since T031: 829 unit and 527 integration tests.
-- [ ] T034 Walk through `specs/018-ui-polish/quickstart.md` in a browser at 1280, 1024, 768, 390 and 320 px with the app running locally. Record each manual check as passed, failed or not done, with the reason.
+- [x] T034 Walk through `specs/018-ui-polish/quickstart.md` in a browser at 1280, 1024, 768, 390 and 320 px with the app running locally. Record each manual check as passed, failed or not done, with the reason.
+  - Result (2026-11-30): the developer walked through the quickstart and reported that everything works. The checks were not reported one by one.
+    - **Setup**: the app was started as in the README on Windows 10:
+      - the `speklaiku-pg` database container;
+      - the API with `dotnet run --launch-profile https`, its connection string taken from the container's settings and passed only to that process;
+      - Vite on 5173;
+      - the local map data copy (`speklaiku-overpass`) as `MapData__FallbackServer`.
+    - **Before the walkthrough**, through the Vite proxy: `GET /api/auth/me` 401, `GET /api/plan-activities/categories` 200, map data copy 200.
+    - **Afterwards**: the API, Vite and both containers were stopped.
 - [ ] T035 Capture screenshots for the Pull Request (constitution V), before and after where possible:
   - Activity selection with Advanced settings closed and open;
   - Places and forecast with the toggle closed and the button gap;
@@ -384,7 +392,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - My plans at 1280 px and at 390 px.
 
   Keep the images outside the repository.
-- [ ] T036 Prepare the Pull Request description for the user. It includes:
+- [x] T036 Prepare the Pull Request description for the user. It includes:
   - a link to `specs/018-ui-polish/spec.md` and the review document it comes from;
   - a summary of the five fixes;
   - the tests and checks run (T031, T034);
@@ -393,6 +401,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - the AI review record (T033).
 
   The user opens and merges the Pull Request.
+  - Result (2026-11-30): the branch is pushed, and the description is given to the user with every item above. Its "Screenshots" section is left for the user to fill in, because T035 is still open.
 
 **Checkpoint**: All checks are green, the docs are current, the review is recorded, and the screenshots and Pull Request description are ready. Ready for commit and Pull Request on request.
 
