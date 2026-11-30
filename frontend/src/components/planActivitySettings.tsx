@@ -3,8 +3,8 @@ import { activityFieldId } from "../helpers/planActivityFieldIds"
 import type { PlanActivityChanges } from "../stores/usePlanActivitiesStore"
 import { usePlanActivitiesStore } from "../stores/usePlanActivitiesStore"
 import type { PlanActivity, PlanActivityField } from "../types/planActivity"
+import { AdvancedSettings } from "./advancedSettings"
 import { TextField } from "./textField"
-import { WeatherLimitFields } from "./weatherLimitFields"
 import type { WeatherLimitValues } from "./weatherLimitFields"
 
 interface PlanActivitySettingsProps {
@@ -25,7 +25,8 @@ const limitChanges: Record<
   maxTemperatureC: (maxTemperatureText) => ({ maxTemperatureText }),
 }
 
-// One activity's settings for this plan only (Form 4, spec FR-008, FR-010).
+// One activity's settings for this plan only (Form 4, spec FR-008, FR-010). An outdoor activity's weather
+// limits are under "Advanced settings" (feature 018 FR-001).
 export function PlanActivitySettings({
   activity,
   shownName,
@@ -80,8 +81,9 @@ export function PlanActivitySettings({
         <label htmlFor={`${groupId}-requiresDaylight`}>Requires daylight</label>
       </div>
       {activity.type === "Outdoor" && (
-        <WeatherLimitFields
+        <AdvancedSettings
           idPrefix={groupId}
+          name={shownName}
           values={{
             maxWindMs: activity.maxWindText,
             maxRainMmPerHour: activity.maxRainText,

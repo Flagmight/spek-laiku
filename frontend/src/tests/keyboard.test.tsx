@@ -18,6 +18,7 @@ import {
   withStatus,
 } from "./adminAccountsFixtures"
 import { openCategories } from "./planCategories"
+import { openAdvancedSettings, openPlaces } from "./planToggles"
 import {
   acceptMuseumPlan,
   longPlanName,
@@ -585,6 +586,8 @@ describe("keyboard use of the Activity selection page", () => {
     )
     const museumGroup = within(screen.getByRole("group", { name: "Museum" }))
     const user = userEvent.setup()
+    // Opened without moving focus, so the walk below still starts at the top (feature 018 FR-001).
+    const advancedSettings = await openAdvancedSettings("Kayaking")
 
     const expected = [
       screen.getByRole("link", { name: "Skip to main content" }),
@@ -599,6 +602,7 @@ describe("keyboard use of the Activity selection page", () => {
       screen.getByRole("button", { name: "Add Museum" }),
       kayakingGroup.getByLabelText("Duration (h)"),
       kayakingGroup.getByRole("checkbox", { name: "Requires daylight" }),
+      advancedSettings,
       kayakingGroup.getByLabelText("Max wind (m/s)"),
       kayakingGroup.getByLabelText("Max rain (mm/h)"),
       kayakingGroup.getByLabelText("Min temperature (°C)"),
@@ -637,8 +641,20 @@ describe("keyboard use of the Activity selection page", () => {
     await user.keyboard("3")
     expect(duration).toHaveValue("3")
 
-    // Requires daylight, the four limits and Remove Kayaking, then Museum's two fields.
-    for (let press = 0; press < 8; press++) {
+    // Requires daylight, then Advanced settings, opened with Enter (feature 018 FR-003).
+    await user.tab()
+    await user.tab()
+    const advancedSettings = screen.getByRole("button", {
+      name: "Advanced settings, Kayaking",
+    })
+    expect(advancedSettings).toHaveFocus()
+    await user.keyboard("{Enter}")
+    expect(advancedSettings).toHaveAttribute("aria-expanded", "true")
+    await user.tab()
+    expect(screen.getByLabelText("Max wind (m/s)")).toHaveFocus()
+
+    // The other three limits and Remove Kayaking, then Museum's two fields.
+    for (let press = 0; press < 6; press++) {
       await user.tab()
     }
     const removeMuseum = screen.getByRole("button", { name: "Remove Museum" })
@@ -650,8 +666,9 @@ describe("keyboard use of the Activity selection page", () => {
       screen.getByRole("heading", { level: 3, name: "Kayaking" }),
     ).toHaveFocus()
 
-    // From the heading: Duration, Requires daylight, the four limits and Remove Kayaking.
-    for (let press = 0; press < 7; press++) {
+    // From the heading: Duration, Requires daylight, Advanced settings (still open), the four limits and
+    // Remove Kayaking.
+    for (let press = 0; press < 8; press++) {
       await user.tab()
     }
     await user.tab()
@@ -736,6 +753,8 @@ describe("keyboard use of the Places and forecast page", () => {
     const user = userEvent.setup()
     renderApp("/plan/places")
     await screen.findByText("Forecast updated at 14:05")
+    const kayakingPlaces = await openPlaces("Kayaking", user)
+    const museumPlaces = await openPlaces("Museum", user)
     await user.click(detailsButton("Show", "Kayaking"))
     await user.click(detailsButton("Show", "Museum"))
     // Start again from the top of the page.
@@ -749,10 +768,12 @@ describe("keyboard use of the Places and forecast page", () => {
       screen.getByRole("link", { name: "Register" }),
       screen.getByRole("link", { name: "Plan setup" }),
       screen.getByRole("link", { name: "Activities" }),
+      kayakingPlaces,
       ...mapLinks("Kayaking"),
       detailsButton("Hide", "Kayaking"),
       showButton(saturday, "Kayaking"),
       showButton(sunday, "Kayaking"),
+      museumPlaces,
       ...mapLinks("Museum"),
       detailsButton("Hide", "Museum"),
       showButton(saturday, "Museum"),
@@ -835,6 +856,18 @@ describe("keyboard use of the places and the overview", () => {
     const user = userEvent.setup()
     await renderStep()
     screen.getByRole("heading", { level: 2, name: "Kayaking" }).focus()
+
+    // The places start closed: the toggle comes first and Enter opens it (feature 018 FR-006).
+    await user.tab()
+    const kayakingPlaces = screen.getByRole("button", {
+      name: "Places (2), Kayaking",
+    })
+    expect(kayakingPlaces).toHaveFocus()
+    expect(
+      screen.queryByRole("link", { name: /View on map/ }),
+    ).not.toBeInTheDocument()
+    await user.keyboard("{Enter}")
+    expect(kayakingPlaces).toHaveAttribute("aria-expanded", "true")
 
     const expected = [
       screen.getByRole("link", {

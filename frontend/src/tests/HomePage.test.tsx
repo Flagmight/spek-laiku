@@ -191,3 +191,32 @@ describe("HomePage saved plans block", () => {
     expect(requests.map((request) => request.path)).not.toContain("/api/plans")
   })
 })
+
+describe("HomePage saved plans block layout (feature 018)", () => {
+  const plans: SavedPlanSummary[] = [
+    {
+      id: "plan-1",
+      name: "EditMuseum",
+      locationName: "Klaipėda",
+      dates: ["2026-11-25"],
+      savedAt: "2026-11-25T14:13:00Z",
+    },
+  ]
+
+  it("shows Open as a button-styled link and keeps the normal page width", async () => {
+    routeFetch({
+      "GET /api/auth/me": () => jsonResponse(200, signedInUser()),
+      "GET /api/plans": () => jsonResponse(200, plans),
+    })
+    renderApp("/")
+    const block = within(
+      await screen.findByRole("region", { name: "Your saved plans" }),
+    )
+
+    const open = await block.findByRole("link", { name: "Open EditMuseum" })
+    expect(open).toHaveClass("row-action")
+    expect(open.closest(".row-actions")).not.toBeNull()
+    expect(block.getByRole("table")).toHaveClass("saved-plan-list")
+    expect(open.closest(".wide-page")).toBeNull()
+  })
+})

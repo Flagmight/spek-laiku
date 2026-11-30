@@ -14,6 +14,7 @@ import {
 } from "./renderApp"
 import { accountList, activeUser, suspendedUser } from "./adminAccountsFixtures"
 import { openCategories } from "./planCategories"
+import { openAdvancedSettings, openPlaces } from "./planToggles"
 import {
   acceptMuseumPlan,
   longPlanName,
@@ -512,6 +513,7 @@ describe("Activity selection accessibility", () => {
     addBoth()
     renderActivities()
     const group = within(await screen.findByRole("group", { name: "Kayaking" }))
+    await openAdvancedSettings("Kayaking")
 
     for (const label of [
       "Duration (h)",
@@ -945,16 +947,27 @@ describe("Places and forecast accessibility: the overview and places", () => {
         .getAllByRole("rowheader")
         .map((header) => header.textContent),
     ).toEqual(["Kayaking", "Museum"])
-    for (const name of ["Kayaking", "Museum"]) {
-      const region = screen.getByRole("region", { name })
-      expect(
-        within(region).getByRole("heading", { level: 3, name: "Places" }),
-      ).toBeInTheDocument()
-    }
+    // Kayaking's places are behind the "Places (2)" toggle inside its heading; Museum has none, so its
+    // heading is plain (feature 018 FR-006, FR-008).
+    const kayakingHeading = within(
+      screen.getByRole("region", { name: "Kayaking" }),
+    ).getByRole("heading", { level: 3, name: /^Places \(2\)/ })
+    expect(
+      within(kayakingHeading).getByRole("button", {
+        name: "Places (2), Kayaking",
+      }),
+    ).toHaveAttribute("aria-expanded", "false")
+    expect(
+      within(screen.getByRole("region", { name: "Museum" })).getByRole(
+        "heading",
+        { level: 3, name: "Places" },
+      ),
+    ).toBeInTheDocument()
   })
 
   it("names each map link after its place, starting with its visible text and saying it opens a new tab", async () => {
     await renderStep()
+    await openPlaces("Kayaking")
 
     const links = within(
       screen.getByRole("region", { name: "Kayaking" }),

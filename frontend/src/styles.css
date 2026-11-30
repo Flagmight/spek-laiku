@@ -501,6 +501,36 @@ form .date-chip button {
   width: 100%;
 }
 
+/* Toggles that show or hide part of a step (feature 018): "Advanced settings" reads as a link, "Places (N)"
+   as the heading it sits in. The button. prefix keeps them sized to their text on phones, where the rule
+   above and the form's full-width rule would otherwise stretch them. */
+button.link-button,
+button.places-toggle {
+  width: auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font: inherit;
+  text-align: left;
+}
+
+button.link-button {
+  text-decoration: underline;
+}
+
+button.places-toggle {
+  font-weight: 700;
+  font-size: inherit;
+}
+
+.disclosure-arrow {
+  display: inline-block;
+  width: 1.25em;
+}
+
 /* min-width: a fieldset otherwise refuses to shrink below its content on a narrow screen. */
 fieldset.plan-activity {
   min-width: 0;
@@ -661,6 +691,11 @@ fieldset.plan-activity h3 {
   list-style: none;
 }
 
+/* The sentence under "Places (N)" that says what the places are (feature 018 FR-006). */
+.places-hint {
+  margin-top: 0;
+}
+
 .places-list li {
   padding: 4px 0;
 }
@@ -715,12 +750,47 @@ fieldset.plan-activity h3 {
   margin: 4px 4px 0 0;
 }
 
+/* The buttons at the end of a plan step, such as Generate schedule and Back (feature 018 FR-009): stacked and
+   full width on phones (docs/ux-design.md section 8), in a row with an 8 px gap on wider screens. */
+.step-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.step-actions .button-link {
+  justify-content: center;
+}
+
 .saved-plans td button,
 .plan-actions button:not(:first-child):not(:disabled),
 .editing-notice button,
 .confirm-dialog button:last-child {
   background: #ffffff;
   color: #1d4ed8;
+}
+
+/* Saved plans (feature 018 FR-011): Open is a link that looks like the row buttons beside it, and the actions
+   sit in one row with 8 px gaps, wrapping inside a card. */
+main a.row-action {
+  justify-content: center;
+  padding: 8px 16px;
+  border: 1px solid #1d4ed8;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.saved-plans td .row-actions button {
+  margin: 0;
 }
 
 /* User accounts (feature 014). The list reuses the saved plans table and cards above; on phones each account's
@@ -853,6 +923,12 @@ fieldset.plan-activity h3 {
 
   .plan-actions .plan-recalculate {
     flex-basis: auto;
+  }
+
+  .step-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
   }
 
   .form-actions {
@@ -1031,6 +1107,88 @@ fieldset.plan-activity h3 {
     display: inline-block;
     width: auto;
     margin: 0;
+  }
+}
+
+/* My plans between 40em and 64em (feature 018 FR-013): its page is still 40rem wide here, too narrow for five
+   columns and three buttons without breaking words, so the plans stay cards as on phones. */
+@media (min-width: 40em) and (max-width: 63.99em) {
+  .wide-page .saved-plan-list,
+  .wide-page .saved-plan-list tbody,
+  .wide-page .saved-plan-list tr,
+  .wide-page .saved-plan-list th,
+  .wide-page .saved-plan-list td {
+    display: block;
+    width: 100%;
+  }
+
+  .wide-page .saved-plan-list caption {
+    display: block;
+  }
+
+  .wide-page .saved-plan-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wide-page .saved-plan-list tr {
+    margin-bottom: 8px;
+    padding: 8px;
+    border: 1px solid #d9dee3;
+    border-radius: 4px;
+  }
+
+  .wide-page .saved-plan-list th,
+  .wide-page .saved-plan-list td {
+    padding: 2px 0;
+  }
+
+  .wide-page .cell-label {
+    display: inline;
+  }
+}
+
+/* My plans from 64em, 1024 px (feature 018 FR-012): a 60rem page, with the navigation and banner lined up with
+   it, and a table with fixed column widths, so a word breaks only when it alone is wider than its column. The
+   actions need about 290 px: Open, Duplicate and Delete with their padding, two 8 px gaps and the cell padding,
+   so they fit on one line. They may still wrap rather than spill out of the cell when the user enlarges text
+   spacing or the default font size is smaller (feature 018 code review). The plan name takes the rest, about
+   11rem. */
+@media (min-width: 64em) {
+  body:has(.wide-page) main,
+  body:has(.wide-page) nav ul,
+  body:has(.wide-page) .success-banner {
+    max-width: 60rem;
+  }
+
+  .wide-page .saved-plan-list {
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .wide-page .saved-plan-list th,
+  .wide-page .saved-plan-list td {
+    overflow-wrap: break-word;
+  }
+
+  .wide-page .saved-plan-list thead th:nth-child(2) {
+    width: 9rem;
+  }
+
+  .wide-page .saved-plan-list thead th:nth-child(3) {
+    width: 7rem;
+  }
+
+  .wide-page .saved-plan-list thead th:nth-child(4) {
+    width: 12rem;
+  }
+
+  .wide-page .saved-plan-list thead th:nth-child(5) {
+    width: 19rem;
   }
 }
 

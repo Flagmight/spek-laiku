@@ -62,7 +62,8 @@ export function MyPlansPage() {
   }
 
   return (
-    <>
+    // wide-page widens the page from 1024 px so the plans table fits whole words (feature 018, research section 8).
+    <div className="wide-page">
       <h1 ref={heading} tabIndex={-1}>
         My plans
       </h1>
@@ -81,7 +82,7 @@ export function MyPlansPage() {
           />
         )}
       />
-    </>
+    </div>
   )
 }
 

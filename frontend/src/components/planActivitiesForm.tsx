@@ -61,7 +61,9 @@ export function PlanActivitiesForm() {
       ?.focus()
   }
 
-  // Every field is already on the page, so focus can move as soon as the answer is in (spec FR-014).
+  // Focus moves as soon as the answer is in (spec FR-014). A weather limit is on the page only while its
+  // Advanced settings is shown; a limit error shows it in the render that the store's update causes, which React
+  // runs before this continuation (feature 018 research section 4, checked by the Advanced settings tests).
   async function finish(check: Promise<boolean>) {
     if (await check) {
       navigate("/plan/places")

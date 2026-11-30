@@ -91,7 +91,7 @@ export function PlacesAndForecastPage() {
           />
         </>
       )}
-      <p>
+      <p className="step-actions">
         <button
           type="button"
           disabled={!canGenerate}

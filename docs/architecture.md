@@ -468,6 +468,7 @@ Controllers, Frontend.
 | 015 | Service Status and Error Log (015-service-status) | An administrator checks the weather and map services and recent errors. | FR-030, FR-043 | Should | 006, 007 |
 | 016 | Account Deletion (016-account-deletion) | A user deletes their own account and plans on the Account page, after entering their password again. An administrator deleting another user's account (the rest of FR-042) is still open. | FR-005, FR-039 (account deletion) | Should | 002, 010 |
 | 017 | Map Data Service Reliability (017-overpass-reliability) | A user still gets nearby places and a schedule when the main map data server is slow or down. | FR-010, FR-043, NFR-007 | Should | 007, 008 |
+| 018 | UI Polish (018-ui-polish) | A user plans with a shorter Activity selection step (weather limits under Advanced settings), places folded on step 3, Back to My plans after saving, and a My plans list without broken words. Frontend only, from the project owner's review. | NFR-004, NFR-011 | Should | 005, 007, 008, 010 |
 
 ## 7. Creating a Feature Specification with /speckit-specify
 

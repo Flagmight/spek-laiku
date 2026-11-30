@@ -8,6 +8,7 @@ import type { PlanCategory } from "../types/planActivity"
 import type { CheckedPlanSetup, PlanLocation } from "../types/planSetup"
 import { jsonResponse, renderAppWithLocation, routeFetch } from "./renderApp"
 import { categoriesLoaded } from "./planCategories"
+import { openAdvancedSettings } from "./planToggles"
 import { forecastRoutes } from "./forecastFixtures"
 import { placesRoutes } from "./placesFixtures"
 
@@ -167,6 +168,7 @@ describe("Activity selection categories and Add", () => {
     expect(
       group.getByRole("checkbox", { name: "Requires daylight" }),
     ).toBeChecked()
+    await openAdvancedSettings("Kayaking", user)
     expect(group.getByLabelText("Max wind (m/s)")).toHaveValue("8")
     expect(group.getByLabelText("Max rain (mm/h)")).toHaveValue("0.5")
     expect(group.getByLabelText("Min temperature (°C)")).toHaveValue("15")
@@ -993,6 +995,10 @@ describe("Activity selection settings", () => {
 
   async function replaceText(label: string, text: string) {
     const user = userEvent.setup()
+    // The weather limits are under Advanced settings (feature 018 FR-001).
+    if (label !== "Duration (h)") {
+      await openAdvancedSettings("Cycling", user)
+    }
     const field = activityGroup("Cycling").getByLabelText(label)
     await user.clear(field)
     if (text) {
@@ -1039,6 +1045,7 @@ describe("Activity selection settings", () => {
       name: "Activity selection",
     })
 
+    await openAdvancedSettings("Cycling", user)
     expect(
       activityGroup("Cycling").getByLabelText("Max wind (m/s)"),
     ).toHaveValue("6.5")
@@ -1072,6 +1079,7 @@ describe("Activity selection settings", () => {
   ])("shows the range next to %s", async (label, hint) => {
     renderEchoingServer()
     await categoriesLoaded()
+    await openAdvancedSettings("Cycling")
 
     expect(
       activityGroup("Cycling").getByLabelText(label),
@@ -1389,5 +1397,337 @@ describe("Activity selection opened from step 3's Change activity", () => {
 
     await screen.findByRole("heading", { level: 3, name: "Museum" })
     expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe("Advanced settings (feature 018)", () => {
+  const limitLabels = [
+    "Max wind (m/s)",
+    "Max rain (mm/h)",
+    "Min temperature (°C)",
+    "Max temperature (°C)",
+  ]
+
+  beforeEach(() => {
+    acceptSetup()
+  })
+
+  function renderWithCheck(check: () => Response | Promise<Response>) {
+    const { requests } = routeFetch({
+      ...forecastRoutes,
+      ...placesRoutes,
+      "GET /api/auth/me": () => jsonResponse(401),
+      "GET /api/plan-setup/period": () =>
+        jsonResponse(200, {
+          firstDate: "2026-11-04",
+          lastDate: "2026-11-10",
+          maxDates: 7,
+        }),
+      "POST /api/plan-setup/check": () => jsonResponse(200, checked),
+      "GET /api/plan-activities/categories": () =>
+        jsonResponse(200, categoryList),
+      [checkRoute]: check,
+    })
+    renderAppWithLocation("/plan/activities")
+    return {
+      checks: () =>
+        requests.filter((sent) => sent.path === "/api/plan-activities/check"),
+    }
+  }
+
+  function toggle(name: string) {
+    return screen.getByRole("button", { name: `Advanced settings, ${name}` })
+  }
+
+  it("shows only duration, daylight, a closed Advanced settings and Remove at first", async () => {
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() => jsonResponse(200, acceptedPlan))
+    await categoriesLoaded()
+
+    const group = activityGroup("Cycling")
+    expect(group.getByLabelText("Duration (h)")).toBeInTheDocument()
+    expect(
+      group.getByRole("checkbox", { name: "Requires daylight" }),
+    ).toBeInTheDocument()
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "false")
+    expect(toggle("Cycling")).toHaveTextContent("Advanced settings")
+    expect(
+      group.getByRole("button", { name: "Remove Cycling" }),
+    ).toBeInTheDocument()
+    for (const label of limitLabels) {
+      expect(group.queryByLabelText(label)).toBeNull()
+    }
+    expect(group.getAllByRole("textbox")).toHaveLength(1)
+  })
+
+  it("places the toggle after Requires daylight and before Remove", async () => {
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() => jsonResponse(200, acceptedPlan))
+    await categoriesLoaded()
+
+    const daylight = activityGroup("Cycling").getByRole("checkbox", {
+      name: "Requires daylight",
+    })
+    const remove = screen.getByRole("button", { name: "Remove Cycling" })
+    expect(
+      daylight.compareDocumentPosition(toggle("Cycling")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      toggle("Cycling").compareDocumentPosition(remove) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it("shows the four limits with the category defaults and hints when opened", async () => {
+    const user = userEvent.setup()
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() => jsonResponse(200, acceptedPlan))
+    await categoriesLoaded()
+
+    await user.click(toggle("Cycling"))
+
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "true")
+    const fields = document.getElementById(
+      toggle("Cycling").getAttribute("aria-controls")!,
+    )!
+    const expected = [
+      ["Max wind (m/s)", "10", "0 to 30"],
+      ["Max rain (mm/h)", "1", "0 to 20"],
+      ["Min temperature (°C)", "5", "-30 to 45"],
+      ["Max temperature (°C)", "30", "-30 to 45"],
+    ]
+    for (const [label, value, hint] of expected) {
+      const field = within(fields).getByLabelText(label)
+      expect(field).toHaveValue(value)
+      expect(field).toHaveAccessibleDescription(hint)
+    }
+  })
+
+  it("hides the limits when closed and keeps a typed value", async () => {
+    const user = userEvent.setup()
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() => jsonResponse(200, acceptedPlan))
+    await categoriesLoaded()
+    await user.click(toggle("Cycling"))
+    const wind = activityGroup("Cycling").getByLabelText("Max wind (m/s)")
+    await user.clear(wind)
+    await user.type(wind, "12")
+
+    await user.click(toggle("Cycling"))
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "false")
+    expect(
+      activityGroup("Cycling").queryByLabelText("Max wind (m/s)"),
+    ).toBeNull()
+
+    await user.click(toggle("Cycling"))
+    expect(
+      activityGroup("Cycling").getByLabelText("Max wind (m/s)"),
+    ).toHaveValue("12")
+  })
+
+  it("has no Advanced settings for an Indoor activity", async () => {
+    usePlanActivitiesStore.getState().add(museum)
+    renderWithCheck(() => jsonResponse(200, acceptedPlan))
+    await categoriesLoaded()
+
+    expect(
+      screen.queryByRole("button", { name: /^Advanced settings/ }),
+    ).toBeNull()
+  })
+
+  it("sends the category defaults when Advanced settings was never opened", async () => {
+    const user = userEvent.setup()
+    usePlanActivitiesStore.getState().add(cycling)
+    const { checks } = renderWithCheck(() =>
+      jsonResponse(200, { activities: [checkedCycling] }),
+    )
+    await categoriesLoaded()
+
+    await user.click(continueButton())
+
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Places and forecast",
+    })
+    expect(checks()[0].body).toEqual({
+      activities: [
+        {
+          categoryId: cycling.id,
+          type: "Outdoor",
+          durationHours: 3,
+          requiresDaylight: true,
+          maxWindMs: 10,
+          maxRainMmPerHour: 1,
+          minTemperatureC: 5,
+          maxTemperatureC: 30,
+        },
+      ],
+    })
+  })
+
+  it("opens by itself on a limit error, focuses the field and keeps it open", async () => {
+    const user = userEvent.setup()
+    const message = "Enter a wind limit between 0 and 30 m/s."
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() =>
+      jsonResponse(400, {
+        errors: { "activities[0].maxWindMs": [message] },
+      }),
+    )
+    await categoriesLoaded()
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "false")
+
+    await user.click(continueButton())
+
+    const wind = await waitFor(() => {
+      const field = activityGroup("Cycling").getByLabelText("Max wind (m/s)")
+      expect(field).toHaveFocus()
+      return field
+    })
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "true")
+    expect(wind).toHaveAccessibleDescription(`0 to 30 Error: ${message}`)
+
+    // While the error is shown, the toggle cannot hide the field that holds it.
+    await user.click(toggle("Cycling"))
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "true")
+    expect(wind).toBeInTheDocument()
+  })
+
+  it("stays open while the corrected limit is checked again", async () => {
+    const user = userEvent.setup()
+    let checks = 0
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() =>
+      ++checks === 1
+        ? jsonResponse(400, {
+            errors: {
+              "activities[0].maxWindMs": [
+                "Enter a wind limit between 0 and 30 m/s.",
+              ],
+            },
+          })
+        : new Promise<Response>(() => {}),
+    )
+    await categoriesLoaded()
+    await user.click(continueButton())
+    const wind = await waitFor(() => {
+      const field = activityGroup("Cycling").getByLabelText("Max wind (m/s)")
+      expect(field).toHaveFocus()
+      return field
+    })
+
+    await user.clear(wind)
+    await user.type(wind, "12{Enter}")
+
+    expect(screen.getByText("Checking your activities…")).toBeInTheDocument()
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "true")
+    expect(wind).toBeInTheDocument()
+    expect(wind).toHaveFocus()
+  })
+
+  it("closes after the error clears when the user closed it while the error was shown", async () => {
+    const user = userEvent.setup()
+    let checks = 0
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() =>
+      ++checks === 1
+        ? jsonResponse(400, {
+            errors: {
+              "activities[0].maxWindMs": [
+                "Enter a wind limit between 0 and 30 m/s.",
+              ],
+            },
+          })
+        : new Promise<Response>(() => {}),
+    )
+    await categoriesLoaded()
+    await user.click(continueButton())
+    await waitFor(() =>
+      expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "true"),
+    )
+
+    await user.click(toggle("Cycling"))
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "true")
+    await user.click(continueButton())
+
+    expect(screen.getByText("Checking your activities…")).toBeInTheDocument()
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "false")
+  })
+
+  it("lets the error summary link reach a limit that was closed", async () => {
+    const user = userEvent.setup()
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() =>
+      jsonResponse(400, {
+        errors: {
+          "activities[0].durationHours": [
+            "Enter a duration between 0.5 and 12 hours.",
+          ],
+          "activities[0].maxRainMmPerHour": [
+            "Enter a rain limit between 0 and 20 mm/h.",
+          ],
+        },
+      }),
+    )
+    await categoriesLoaded()
+
+    await user.click(continueButton())
+
+    await waitFor(() =>
+      expect(
+        activityGroup("Cycling").getByLabelText("Duration (h)"),
+      ).toHaveFocus(),
+    )
+    const rain = activityGroup("Cycling").getByLabelText("Max rain (mm/h)")
+    const summary = within(screen.getByRole("alert", { name: "Error summary" }))
+    const link = summary.getByRole("link", { name: /rain limit/ })
+    expect(link).toHaveAttribute("href", `#${rain.id}`)
+    await user.click(link)
+    expect(rain).toHaveFocus()
+  })
+
+  it("opens and closes each copy of a category on its own", async () => {
+    const user = userEvent.setup()
+    usePlanActivitiesStore.getState().add(cycling)
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() => jsonResponse(200, acceptedPlan))
+    await categoriesLoaded()
+
+    await user.click(toggle("Cycling 1"))
+
+    expect(toggle("Cycling 1")).toHaveAttribute("aria-expanded", "true")
+    expect(toggle("Cycling 2")).toHaveAttribute("aria-expanded", "false")
+    expect(
+      activityGroup("Cycling 1").getByLabelText("Max wind (m/s)"),
+    ).toBeInTheDocument()
+    expect(
+      activityGroup("Cycling 2").queryByLabelText("Max wind (m/s)"),
+    ).toBeNull()
+  })
+
+  it("starts closed again after leaving the step, with the typed value kept", async () => {
+    const user = userEvent.setup()
+    usePlanActivitiesStore.getState().add(cycling)
+    renderWithCheck(() => jsonResponse(200, acceptedPlan))
+    await categoriesLoaded()
+    await user.click(toggle("Cycling"))
+    const rain = activityGroup("Cycling").getByLabelText("Max rain (mm/h)")
+    await user.clear(rain)
+    await user.type(rain, "2")
+
+    await user.click(screen.getByRole("link", { name: "Back" }))
+    await screen.findByRole("heading", { level: 1, name: "Plan setup" })
+    await user.click(screen.getByRole("button", { name: "Continue" }))
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Activity selection",
+    })
+
+    expect(toggle("Cycling")).toHaveAttribute("aria-expanded", "false")
+    await user.click(toggle("Cycling"))
+    expect(
+      activityGroup("Cycling").getByLabelText("Max rain (mm/h)"),
+    ).toHaveValue("2")
   })
 })
