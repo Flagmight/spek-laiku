@@ -501,6 +501,36 @@ form .date-chip button {
   width: 100%;
 }
 
+/* Toggles that show or hide part of a step (feature 018): "Advanced settings" reads as a link, "Places (N)"
+   as the heading it sits in. The button. prefix keeps them sized to their text on phones, where the rule
+   above and the form's full-width rule would otherwise stretch them. */
+button.link-button,
+button.places-toggle {
+  width: auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font: inherit;
+  text-align: left;
+}
+
+button.link-button {
+  text-decoration: underline;
+}
+
+button.places-toggle {
+  font-weight: 700;
+  font-size: inherit;
+}
+
+.disclosure-arrow {
+  display: inline-block;
+  width: 1.25em;
+}
+
 /* min-width: a fieldset otherwise refuses to shrink below its content on a narrow screen. */
 fieldset.plan-activity {
   min-width: 0;

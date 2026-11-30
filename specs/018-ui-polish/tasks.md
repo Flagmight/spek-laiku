@@ -58,28 +58,30 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 **Purpose**: The one toggle that US1 and US2 both use (research section 2). It is not used anywhere yet.
 
-- [ ] T003 Create `frontend/src/components/disclosureButton.tsx`, exporting `DisclosureButton`:
+- [x] T003 Create `frontend/src/components/disclosureButton.tsx`, exporting `DisclosureButton`:
   - **Props**: `expanded: boolean`, `controls: string` (the controlled element's id), `text: string` (the visible text, for example "Advanced settings" or "Places (5)"), `name: string` (the activity's shown name), `className?: string` and `onToggle: () => void`.
   - **Markup**: `<button type="button" className={className} aria-expanded={expanded} aria-controls={controls} aria-label={`${text}, ${name}`} onClick={onToggle}>`, holding `<span aria-hidden="true" className="disclosure-arrow">{expanded ? "▾" : "▸"}</span>` and then the visible text.
   - **Comment**: one short comment saying the name starts with the visible text for voice control users, as `ActivityForecast` does.
   - **Size**: keep the file under about 40 lines.
-- [ ] T004 [P] Add the toggle styles to `frontend/src/styles.css`, next to the forecast details button rules:
+- [x] T004 [P] Add the toggle styles to `frontend/src/styles.css`, next to the forecast details button rules:
   - `button.link-button`: no border, transparent background, colour `#1d4ed8`, underlined, `padding: 0`, `min-height: 44px`, `min-width: 44px`, `width: auto` at every width, `text-align: left`, `font: inherit`. Its hover and focus keep the existing `:focus-visible` outline.
     - **Specificity**: use the selector `button.link-button` and place it after the `.activity-selection-layout button { width: 100% }` rule (about line 500). Otherwise that rule wins on phones and stretches the toggle to full width (analysis C4).
     - **Test**: T019 checks that the selector is `button.link-button`.
   - `.disclosure-arrow`: `display: inline-block; width: 1.25em;`.
   - `.places-toggle`: the same as `.link-button`, but with `font-weight: 700` and `font-size: inherit`, so it reads as the h3 it sits in.
-- [ ] T005 [P] Create the test helper `frontend/src/tests/planToggles.ts`. It exports:
+- [x] T005 [P] Create the test helper `frontend/src/tests/planToggles.ts`. It exports:
   - `openAdvancedSettings(user, activityName)`: clicks the button named `` `Advanced settings, ${activityName}` `` and returns it.
   - `openPlaces(user, activityName)`: finds the button named `` new RegExp(`^Places \\(\\d+\\), ${escaped}$`) ``, where `escaped = activityName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")`. It clicks the button and returns it.
 
   Both take the `userEvent` instance the test already has.
-- [ ] T006 [P] Create `frontend/src/tests/disclosureButton.test.tsx`. Render `DisclosureButton` alone and check:
+  - Done differently (2026-11-30): the functions are `openAdvancedSettings(activityName, user?)` and `openPlaces(activityName, user?)`. The user argument is optional: without it the helper clicks with `fireEvent`, because many existing tests use it. Opening a toggle that is already open does nothing, so a test can call it again.
+- [x] T006 [P] Create `frontend/src/tests/disclosureButton.test.tsx`. Render `DisclosureButton` alone and check:
   - its name is "Advanced settings, Cycling 2", and the arrow is not part of the name;
   - `aria-expanded` follows `expanded`;
   - `aria-controls` equals `controls`;
   - Enter, Space and a click each call `onToggle` once.
-- [ ] T007 Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass with the baseline count plus T006's tests.
+- [x] T007 Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass with the baseline count plus T006's tests.
+  - Result (2026-11-30): lint, Prettier and build clean. `disclosureButton.test.tsx` (5 new tests) and `responsive.test.tsx` (which reads `styles.css`) pass, 76 tests in all. Nothing else changed, because the component is not used yet; the full suite runs at the end of Phase 3, which changes the existing screens.
 
 **Checkpoint**: The new component is tested and unused, and the app is unchanged. Stop for review.
 
