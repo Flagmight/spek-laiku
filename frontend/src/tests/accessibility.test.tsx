@@ -14,6 +14,7 @@ import {
 } from "./renderApp"
 import { accountList, activeUser, suspendedUser } from "./adminAccountsFixtures"
 import { openCategories } from "./planCategories"
+import { openAdvancedSettings } from "./planToggles"
 import {
   acceptMuseumPlan,
   longPlanName,
@@ -512,6 +513,7 @@ describe("Activity selection accessibility", () => {
     addBoth()
     renderActivities()
     const group = within(await screen.findByRole("group", { name: "Kayaking" }))
+    await openAdvancedSettings("Kayaking")
 
     for (const label of [
       "Duration (h)",

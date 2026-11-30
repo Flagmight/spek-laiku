@@ -1,0 +1,59 @@
+import { useState } from "react"
+import { DisclosureButton } from "./disclosureButton"
+import { WeatherLimitFields } from "./weatherLimitFields"
+import type { WeatherLimitValues } from "./weatherLimitFields"
+
+interface AdvancedSettingsProps {
+  // Field ids are <idPrefix>-<field>, as WeatherLimitFields makes them.
+  idPrefix: string
+  // The activity's shown name, for example "Cycling 2", which names the toggle for screen readers.
+  name: string
+  values: WeatherLimitValues
+  errors: Partial<Record<keyof WeatherLimitValues, string>>
+  onChange: (field: keyof WeatherLimitValues, value: string) => void
+}
+
+// An outdoor activity's weather limits behind "Advanced settings", closed at first (feature 018 FR-001 to
+// FR-004). Closing it only hides the fields: the values stay in the plan and are checked and used as before.
+// A section with a limit error stays open, so the error is shown next to its field and the first-error
+// focus and the error summary links find the field (research section 4).
+export function AdvancedSettings({
+  idPrefix,
+  name,
+  values,
+  errors,
+  onChange,
+}: AdvancedSettingsProps) {
+  const [open, setOpen] = useState(false)
+  const hasLimitError = Boolean(
+    errors.maxWindMs ||
+    errors.maxRainMmPerHour ||
+    errors.minTemperatureC ||
+    errors.maxTemperatureC,
+  )
+  const shown = open || hasLimitError
+  const fieldsId = `${idPrefix}-advanced`
+
+  return (
+    <div className="form-field advanced-settings">
+      <DisclosureButton
+        className="link-button"
+        text="Advanced settings"
+        name={name}
+        expanded={shown}
+        controls={fieldsId}
+        onToggle={() => setOpen(!open)}
+      />
+      <div id={fieldsId}>
+        {shown && (
+          <WeatherLimitFields
+            idPrefix={idPrefix}
+            values={values}
+            errors={errors}
+            onChange={onChange}
+          />
+        )}
+      </div>
+    </div>
+  )
+}

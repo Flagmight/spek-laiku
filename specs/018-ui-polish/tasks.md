@@ -95,7 +95,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Implementation for User Story 1
 
-- [ ] T008 [US1] Create `frontend/src/components/advancedSettings.tsx`, exporting `AdvancedSettings`:
+- [x] T008 [US1] Create `frontend/src/components/advancedSettings.tsx`, exporting `AdvancedSettings`:
   - **Props**: the same `idPrefix`, `values`, `errors` and `onChange` as `WeatherLimitFields`, plus `name: string` (the shown activity name).
   - **State**: `const [open, setOpen] = useState(false)`.
   - **Forced open**: `const hasLimitError = Boolean(errors.maxWindMs || errors.maxRainMmPerHour || errors.minTemperatureC || errors.maxTemperatureC)` and `const shown = open || hasLimitError`. Do not use `Object.values`, so only the four limit keys count.
@@ -110,7 +110,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     </div>
     ```
   - **Comment**: a short comment citing spec FR-004 and research section 4. A section with a limit error stays open, so the first-error focus and the error summary links find the field.
-- [ ] T009 [US1] In `frontend/src/components/planActivitySettings.tsx`, replace the `WeatherLimitFields` element with `AdvancedSettings`:
+- [x] T009 [US1] In `frontend/src/components/planActivitySettings.tsx`, replace the `WeatherLimitFields` element with `AdvancedSettings`:
   - Keep it inside `activity.type === "Outdoor"`, in the same place after the "Requires daylight" block, with the same `idPrefix`, `values`, `errors` and `onChange`, and pass `name={shownName}`.
   - Remove the now-unused `WeatherLimitFields` import, but keep the `WeatherLimitValues` type import.
   - Update the component comment to mention Advanced settings (feature 018 FR-001).
@@ -118,13 +118,19 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Tests for User Story 1
 
-- [ ] T010 [US1] Adapt the existing tests that type into or read a limit field, so they open the section first with `openAdvancedSettings`:
+- [x] T010 [US1] Adapt the existing tests that type into or read a limit field, so they open the section first with `openAdvancedSettings`:
   - `frontend/src/tests/ActivitySelectionPage.test.tsx` (about 18 lines);
   - `frontend/src/tests/keyboard.test.tsx` (about 9);
   - `frontend/src/tests/accessibility.test.tsx` (about 8).
 
   In `keyboard.test.tsx` and `accessibility.test.tsx`, a test that walks the tab order of an activity now expects "Advanced settings, <name>" between "Requires daylight" and "Remove". With the section open, the four fields come after it. Keep every existing assertion.
-- [ ] T011 [US1] Add new tests in `frontend/src/tests/ActivitySelectionPage.test.tsx`, in a `describe("Advanced settings (feature 018)")`:
+  - Result (2026-11-30): 19 tests failed after T009, all because a limit field was no longer on the page. Each now opens the section first:
+    - **`ActivitySelectionPage.test.tsx`**: the `replaceText` helper opens it for any limit label, and three other tests open it before reading the limits.
+    - **`keyboard.test.tsx`**: the documented tab order includes "Advanced settings, Kayaking" before the four limits. The keyboard-only flow now opens Advanced settings with Enter and checks that focus reaches Max wind, which is stronger than before.
+    - **`accessibility.test.tsx`**: the label test opens it first.
+
+    No assertion was removed or loosened.
+- [x] T011 [US1] Add new tests in `frontend/src/tests/ActivitySelectionPage.test.tsx`, in a `describe("Advanced settings (feature 018)")`:
   1. Adding Cycling shows "Duration (h)", "Requires daylight", the button "Advanced settings, Cycling" with `aria-expanded="false"`, and "Remove Cycling". `queryByLabelText("Max wind (m/s)")` is null.
   2. Opening shows the four fields with the category's default values and hints ("0 to 30", "0 to 20", "-30 to 45" twice) and sets `aria-expanded="true"`. The button's `aria-controls` points at the element that contains the fields.
   3. After typing "12" into Max wind, closing hides the fields, and reopening shows "12".
@@ -133,7 +139,14 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   6. A server answer with a `maxWindMs` error on Cycling: the section is open, the "Error: …" message is next to Max wind, focus is on Max wind, and the error summary link targets its id. Selecting the toggle while the error is shown keeps the fields visible.
   7. Two Cycling activities ("Cycling" and "Cycling 2") each have their own toggle, and opening one leaves the other closed.
   8. Back from step 3 to step 2 shows the section collapsed again, and the typed value is kept when it is reopened.
-- [ ] T012 [US1] Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass.
+  - Result (2026-11-30): 10 tests, covering all 8 scenarios, plus two more:
+    - **Order**: the toggle comes after "Requires daylight" and before "Remove".
+    - **Scenario 6 split in two**: the error summary appears only with two or more errors (`errorSummary.tsx`). One test has a single `maxWindMs` error: the section opens, focus lands on Max wind, and the toggle cannot hide it. The other has a duration error and a rain error: the summary link reaches Max rain in a section that was closed.
+    - **Scenario 7**: the two copies are named "Cycling 1" and "Cycling 2", as the page numbers them.
+    - **Scenario 8**: tested by going back to step 1 and returning, the route that renders step 2 again.
+    - **Focus timing**: the first-error focus reached a field that opened in the same render, so research section 4's fallback (`requestAnimationFrame`) was not needed.
+- [x] T012 [US1] Run `npm run lint`, `npm test` and `npm run build` from `frontend/`. All must pass.
+  - Result (2026-11-30): lint, `format:check` and build clean; **100 files, 1495 tests** pass (1480 + 5 from T006 + 10 from T011).
 
 **Checkpoint**: User Story 1 is done and independently testable. Stop for review.
 
