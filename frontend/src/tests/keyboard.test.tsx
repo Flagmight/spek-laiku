@@ -22,6 +22,12 @@ import {
   serviceStatusRoutes,
   statusRoute,
 } from "./serviceStatusFixtures"
+import {
+  alternativesPlan,
+  alternativesRoutes,
+  morning,
+  sunday,
+} from "./planAlternativesFixtures"
 import { openCategories } from "./planCategories"
 import { openAdvancedSettings, openPlaces } from "./planToggles"
 import {
@@ -1527,5 +1533,78 @@ describe("Service status keyboard use", () => {
     expect(
       await screen.findByRole("table", { name: "External services" }),
     ).toBeInTheDocument()
+  })
+})
+
+// Alternatives on the plan page by keyboard only (feature 013 spec FR-019, User Story 5).
+describe("keyboard use of the alternatives", () => {
+  function entry() {
+    return document.getElementById("scheduled-entry-0")!
+  }
+
+  it("reaches Accept and Reject with Tab, rejects with Space and accepts with Enter", async () => {
+    const { requests } = routeFetch(alternativesRoutes([morning, sunday]))
+    const user = userEvent.setup()
+    renderApp(`/plans/${alternativesPlan.id}`)
+    const acceptMorning = await screen.findByRole("button", {
+      name: "Accept Cycling, Sat 21 Nov 07:00–09:30",
+    })
+    entry().focus()
+
+    await user.tab()
+    expect(acceptMorning).toHaveFocus()
+    await user.tab()
+    expect(
+      screen.getByRole("button", {
+        name: "Reject Cycling, Sat 21 Nov 07:00–09:30",
+      }),
+    ).toHaveFocus()
+    await user.keyboard(" ")
+
+    // The rejected row is gone; focus moves to the next alternative's Accept.
+    const acceptSunday = screen.getByRole("button", {
+      name: "Accept Cycling, Sun 22 Nov 10:00–12:30",
+    })
+    expect(acceptSunday).toHaveFocus()
+    await user.keyboard("{Enter}")
+
+    await waitFor(() => expect(entry()).toHaveFocus())
+    expect(
+      requests.filter((request) => request.path.endsWith("/move")),
+    ).toHaveLength(1)
+  })
+
+  it("reaches Keep and Remove from schedule with Tab, keeps with Enter and removes with Space", async () => {
+    const { requests } = routeFetch(alternativesRoutes([]))
+    const user = userEvent.setup()
+    renderApp(`/plans/${alternativesPlan.id}`)
+    const group = await screen.findByRole("group", {
+      name: "Alternatives for Cycling",
+    })
+    entry().focus()
+
+    await user.tab()
+    expect(
+      within(group).getByRole("button", { name: "Keep Cycling" }),
+    ).toHaveFocus()
+    await user.keyboard("{Enter}")
+
+    expect(entry()).toHaveFocus()
+    await user.tab()
+    await user.tab()
+    expect(
+      within(group).getByRole("button", {
+        name: "Remove Cycling from schedule",
+      }),
+    ).toHaveFocus()
+    await user.keyboard(" ")
+
+    const heading = await screen.findByRole("heading", {
+      name: "Could not be scheduled",
+    })
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(
+      requests.filter((request) => request.path.endsWith("/remove")),
+    ).toHaveLength(1)
   })
 })

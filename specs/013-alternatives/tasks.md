@@ -400,7 +400,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ## Phase 7: User Story 5 - Keyboard, screen reader and phone (Priority: P2)
 
-- [ ] T036 [US5] Add the styles and the accessibility tests:
+- [x] T036 [US5] Add the styles and the accessibility tests:
   - **`frontend/src/styles.css`**:
     - add only what the reused `saved-plans` card and table rules do not already give `.alternative-list`;
     - the alternative buttons (Accept, Reject, Keep, Remove from schedule) are full width on phones and sized to their text from 40em, like `.service-section`;
@@ -414,7 +414,13 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - "Applying changes…" and "✓ Success: Changes applied." are announced without moving focus;
     - after a change, focus is on the moved entry.
   - **`tests/keyboard.test.tsx`**: Tab reaches Accept, Reject, Keep and Remove from schedule; Enter and Space run them; focus lands where FR-019 says.
-- [ ] T037 [US5] Run the full checks. All must pass. Record the counts here.
+  - **Notes (2026-12-01)**:
+    - The button rule is `.entry-alternatives .alternative-actions button`. With only `.entry-alternatives button`, the more specific `.saved-plans td button` margin (`4px 4px 0 0`) won, and a full-width Accept or Reject was 4 px wider than its card on phones. The responsive test checks the side margins are 0.
+    - The alternatives fixtures (`morning`, `sunday`, `windyCycling`, the moved and removed plans and `alternativesRoutes`) moved to `frontend/src/tests/planAlternativesFixtures.ts`, shared by `planAlternatives.test.tsx` and the three test files above. The fake move answers with Cycling moved to the requested date and start time, so focus can find the moved entry for any alternative.
+- [x] T037 [US5] Run the full checks. All must pass. Record the counts here.
+  - Result (2026-12-01): all passing.
+    - **Frontend**: lint clean, `format:check` clean, **109 files, 1657 tests** (+10), build OK.
+    - **Backend**: no backend file changed in Phase 7, so the T035 run stands (905 unit, 602 integration); it runs again in T040.
 
 **Checkpoint**: All five user stories work. Stop for review.
 

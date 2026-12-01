@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { usePlanActivitiesStore } from "../stores/usePlanActivitiesStore"
@@ -18,6 +18,13 @@ import {
   serviceStatusRoutes,
   statusRoute,
 } from "./serviceStatusFixtures"
+import {
+  alternativesPlan,
+  alternativesRoutes,
+  morning,
+  movedPlan,
+  sunday,
+} from "./planAlternativesFixtures"
 import { openCategories } from "./planCategories"
 import { openAdvancedSettings, openPlaces } from "./planToggles"
 import {
@@ -1810,5 +1817,96 @@ describe("Service status accessibility", () => {
     expect(loading).toHaveTextContent("Loading recent errors…")
     expect(services).not.toContainElement(document.activeElement as HTMLElement)
     expect(recent).not.toContainElement(document.activeElement as HTMLElement)
+  })
+})
+
+// Alternatives on the plan page (feature 013 spec FR-019, User Story 5).
+describe("Alternatives accessibility", () => {
+  it("groups the alternatives by activity, captions the table and gives each row a row header", async () => {
+    routeFetch(alternativesRoutes([morning, sunday]))
+    renderApp(`/plans/${alternativesPlan.id}`)
+
+    const group = await screen.findByRole("group", {
+      name: "Alternatives for Cycling",
+    })
+    const table = within(group).getByRole("table", {
+      name: "Alternatives for Cycling",
+    })
+
+    expect(table.querySelector("caption")).not.toBeNull()
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(3)
+    const rows = within(table).getAllByRole("row").slice(1)
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      expect(within(row).getAllByRole("rowheader")).toHaveLength(1)
+    }
+  })
+
+  it("names every button by its activity and, for an alternative, its date and time", async () => {
+    routeFetch(alternativesRoutes([morning, sunday]))
+    renderApp(`/plans/${alternativesPlan.id}`)
+
+    const group = await screen.findByRole("group", {
+      name: "Alternatives for Cycling",
+    })
+
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual([
+      "Accept Cycling, Sat 21 Nov 07:00–09:30",
+      "Reject Cycling, Sat 21 Nov 07:00–09:30",
+      "Accept Cycling, Sun 22 Nov 10:00–12:30",
+      "Reject Cycling, Sun 22 Nov 10:00–12:30",
+    ])
+  })
+
+  it("names Keep and Remove from schedule by their activity", async () => {
+    routeFetch(alternativesRoutes([]))
+    renderApp(`/plans/${alternativesPlan.id}`)
+
+    const group = await screen.findByRole("group", {
+      name: "Alternatives for Cycling",
+    })
+
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Keep Cycling", "Remove Cycling from schedule"])
+  })
+
+  it("announces the change without moving focus, then moves focus to the moved entry", async () => {
+    let release: (response: Response) => void = () => {}
+    routeFetch(
+      alternativesRoutes(
+        [morning],
+        () => new Promise<Response>((resolve) => (release = resolve)),
+      ),
+    )
+    const user = userEvent.setup()
+    renderApp(`/plans/${alternativesPlan.id}`)
+    const accept = await screen.findByRole("button", {
+      name: "Accept Cycling, Sat 21 Nov 07:00–09:30",
+    })
+
+    await user.click(accept)
+
+    const region = screen.getByRole("region", { name: "Plan check" })
+    const status = within(region).getByRole("status")
+    expect(status).toHaveTextContent("Applying changes…")
+    expect(accept).toHaveFocus()
+    release(jsonResponse(200, movedPlan))
+
+    await waitFor(() =>
+      expect(within(region).getByRole("status")).toHaveTextContent(
+        "✓ Success: Changes applied.",
+      ),
+    )
+    await waitFor(() =>
+      expect(document.getElementById("scheduled-entry-0")).toHaveFocus(),
+    )
+    expect(region).not.toContainElement(document.activeElement as HTMLElement)
   })
 })

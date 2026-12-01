@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
-import type { PlanAlternative, PlanCheck } from "../types/planCheck"
+import type { PlanAlternative } from "../types/planCheck"
 import type { RecordedRequest } from "./renderApp"
 import {
   jsonResponse,
@@ -9,31 +9,19 @@ import {
   routeFetch,
   signedInUser,
 } from "./renderApp"
-import { planCheckWith, problem, weekendPlan } from "./savedPlansFixtures"
-
-const plan = weekendPlan
-const checkRoute = `GET /api/plans/${plan.id}/check`
-
-const wind = problem("wind", { time: "11:00", value: 9, limit: 8 })
-
-const morning: PlanAlternative = {
-  date: "2026-11-21",
-  startTime: "07:00",
-  endTime: "09:30",
-  weather: { temperatureC: 5, rainMmPerHour: 0, windMs: 4.1, isIndoor: false },
-}
-
-const sunday: PlanAlternative = {
-  date: "2026-11-22",
-  startTime: "10:00",
-  endTime: "12:30",
-  weather: { temperatureC: 7, rainMmPerHour: 0.2, windMs: 3, isIndoor: false },
-}
-
-// The check of weekendPlan where Cycling (the first entry) is too windy, with the given alternatives.
-function windyCycling(alternatives: PlanAlternative[]): PlanCheck {
-  return planCheckWith([{ problems: [wind], alternatives }], plan)
-}
+import {
+  alternativesPlan as plan,
+  alternativesRoutes,
+  checkRoute,
+  morning,
+  movedPlan,
+  moveRoute,
+  removeRoute,
+  sunday,
+  wind,
+  windyCycling,
+} from "./planAlternativesFixtures"
+import { planCheckWith } from "./savedPlansFixtures"
 
 function render(
   checkAnswer: (request: RecordedRequest) => Response | Promise<Response>,
@@ -117,18 +105,6 @@ describe("PlanDetailsPage alternatives", () => {
     ).toBeNull()
   })
 })
-
-// Cycling moved to 07:00 and saved now (feature 013 spec FR-008).
-const movedPlan = {
-  ...plan,
-  savedAt: "2026-11-20T09:00:00Z",
-  scheduled: [
-    { ...plan.scheduled[0]!, startTime: "07:00", endTime: "09:30" },
-    plan.scheduled[1]!,
-  ],
-}
-
-const moveRoute = `POST /api/plans/${plan.id}/schedule/0/move`
 
 // The plan page where the first load and check show Cycling too windy, and every later load and check show the
 // moved plan, which fits.
@@ -276,37 +252,9 @@ describe("PlanDetailsPage accept", () => {
   })
 })
 
-// Cycling removed from the schedule and saved now (feature 013 spec FR-013).
-const removedPlan = {
-  ...plan,
-  savedAt: "2026-11-20T09:00:00Z",
-  scheduled: [{ ...plan.scheduled[1]!, travel: null }],
-  unscheduled: [
-    ...plan.unscheduled,
-    { activityName: "Cycling", reason: "removed" as const },
-  ],
-}
-
-const removeRoute = `POST /api/plans/${plan.id}/schedule/0/remove`
-
 // The plan page with Cycling too windy and the given alternatives; a remove saves removedPlan.
 function renderChoices(alternatives: PlanAlternative[]) {
-  let saved = plan
-  return routeFetch({
-    "GET /api/auth/me": () => jsonResponse(200, signedInUser()),
-    [`GET /api/plans/${plan.id}`]: () => jsonResponse(200, saved),
-    [checkRoute]: () =>
-      jsonResponse(
-        200,
-        saved === plan
-          ? windyCycling(alternatives)
-          : planCheckWith([], removedPlan),
-      ),
-    [removeRoute]: () => {
-      saved = removedPlan
-      return jsonResponse(200, removedPlan)
-    },
-  })
+  return routeFetch(alternativesRoutes(alternatives))
 }
 
 // Feature 013 spec User Story 3, FR-011 to FR-013, FR-019.

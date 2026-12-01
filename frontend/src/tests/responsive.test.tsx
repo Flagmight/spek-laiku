@@ -9,6 +9,12 @@ import type { PlanCategory } from "../types/planActivity"
 import { jsonResponse, renderApp, routeFetch, signedInUser } from "./renderApp"
 import { accountList, activeUser, suspendedUser } from "./adminAccountsFixtures"
 import { errorsRoute, serviceStatusRoutes } from "./serviceStatusFixtures"
+import {
+  alternativesPlan,
+  alternativesRoutes,
+  morning,
+  sunday,
+} from "./planAlternativesFixtures"
 import { openCategories } from "./planCategories"
 import {
   acceptMuseumPlan,
@@ -1536,6 +1542,70 @@ describe("Service status at 320 px", () => {
   it("sizes Check again and Retry to their text only from 40em wide", () => {
     expect(styles).toMatch(
       /@media \(min-width: 40em\) \{[^@]*\.service-section button \{\s*display: inline-block;\s*width: auto;/,
+    )
+  })
+})
+
+// Alternatives on the plan page at 320 px (feature 013 User Story 5, spec FR-020). jsdom applies no media query, so
+// these are the narrow rules.
+describe("Alternatives at 320 px", () => {
+  it("shows each alternative as a card with its date and time and a visible weather label", async () => {
+    routeFetch(alternativesRoutes([morning, sunday]))
+    renderApp(`/plans/${alternativesPlan.id}`)
+
+    const table = await screen.findByRole("table", {
+      name: "Alternatives for Cycling",
+    })
+
+    expect(getComputedStyle(table).display).toBe("block")
+    for (const row of within(table).getAllByRole("row").slice(1)) {
+      expect(getComputedStyle(row).display).toBe("block")
+      expect(getComputedStyle(row).borderStyle).toBe("solid")
+      expect(within(row).getByRole("rowheader")).toBeVisible()
+      expect(within(row).getByText("Weather:")).toBeVisible()
+    }
+  })
+
+  it("makes Accept and Reject full width, no wider than the card, and at least 44 × 44 px", async () => {
+    routeFetch(alternativesRoutes([morning]))
+    renderApp(`/plans/${alternativesPlan.id}`)
+
+    const accept = await screen.findByRole("button", {
+      name: "Accept Cycling, Sat 21 Nov 07:00–09:30",
+    })
+    const reject = screen.getByRole("button", {
+      name: "Reject Cycling, Sat 21 Nov 07:00–09:30",
+    })
+
+    for (const button of [accept, reject]) {
+      const style = getComputedStyle(button)
+      expect(style.display).toBe("block")
+      expect(style.width).toBe("100%")
+      expect(style.marginLeft).toBe("0px")
+      expect(style.marginRight).toBe("0px")
+      expectTouchTarget(button)
+    }
+  })
+
+  it("makes Keep and Remove from schedule full width and at least 44 × 44 px", async () => {
+    routeFetch(alternativesRoutes([]))
+    renderApp(`/plans/${alternativesPlan.id}`)
+
+    const keep = await screen.findByRole("button", { name: "Keep Cycling" })
+    const remove = screen.getByRole("button", {
+      name: "Remove Cycling from schedule",
+    })
+
+    for (const button of [keep, remove]) {
+      expect(getComputedStyle(button).display).toBe("block")
+      expect(getComputedStyle(button).width).toBe("100%")
+      expectTouchTarget(button)
+    }
+  })
+
+  it("sizes the alternative buttons to their text only from 40em wide", () => {
+    expect(styles).toMatch(
+      /@media \(min-width: 40em\) \{[^@]*\.entry-alternatives \.alternative-actions button \{\s*display: inline-block;\s*width: auto;/,
     )
   })
 })
