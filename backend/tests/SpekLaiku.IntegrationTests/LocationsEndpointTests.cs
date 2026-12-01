@@ -99,6 +99,35 @@ public class LocationsEndpointTests(PostgreSqlApiFactory factory)
         Assert.False(body.TryGetProperty("locations", out _));
     }
 
+    // Feature 015 spec FR-009, FR-010: the failure is recorded, and the search text is not.
+    [Fact]
+    public async Task ServiceFailure_IsRecordedWithoutTheSearchText()
+    {
+        var text = UniqueText();
+        factory.Geocoding.ScriptFailure(text, FailureKind.Network);
+        var lastId = await ServiceErrorRows.LastIdAsync(factory);
+
+        var (status, _) = await GetAsync(text);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, status);
+        var row = Assert.Single(await ServiceErrorRows.AddedAfterAsync(factory, lastId));
+        Assert.Equal(ExternalService.LocationSearch, row.Service);
+        Assert.Equal(FailureKind.Network, row.Kind);
+        Assert.Null(row.Server);
+        Assert.Null(row.StatusCode);
+    }
+
+    [Fact]
+    public async Task SuccessfulSearch_RecordsNothing()
+    {
+        var lastId = await ServiceErrorRows.LastIdAsync(factory);
+
+        var (status, _) = await GetAsync(UniqueText());
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Empty(await ServiceErrorRows.AddedAfterAsync(factory, lastId));
+    }
+
     private static string UniqueText() => $"Place {Guid.NewGuid():N}";
 
     private async Task<(HttpStatusCode Status, JsonElement Body)> GetAsync(string query)

@@ -8,6 +8,7 @@ import styles from "../styles.css?inline"
 import type { PlanCategory } from "../types/planActivity"
 import { jsonResponse, renderApp, routeFetch, signedInUser } from "./renderApp"
 import { accountList, activeUser, suspendedUser } from "./adminAccountsFixtures"
+import { errorsRoute, serviceStatusRoutes } from "./serviceStatusFixtures"
 import { openCategories } from "./planCategories"
 import {
   acceptMuseumPlan,
@@ -1478,5 +1479,63 @@ describe("My plans layout (feature 018)", () => {
     )
     expect(wideBlock()).not.toContain(".accounts")
     expect(cardsBlock()).not.toContain(".accounts")
+  })
+})
+
+// The Service status page at 320 px (feature 015 User Story 5, spec FR-016). jsdom applies no media query, so these
+// are the narrow rules.
+describe("Service status at 320 px", () => {
+  it("shows each service and each error as a card with visible labels and the status in words", async () => {
+    routeFetch(serviceStatusRoutes())
+    renderApp("/admin/status")
+
+    const services = await screen.findByRole("table", {
+      name: "External services",
+    })
+    const errors = await screen.findByRole("table", {
+      name: "Recent service errors",
+    })
+
+    for (const [table, labels] of [
+      [services, ["Status:", "Response time:", "Problem:"]],
+      [errors, ["Service:", "Server:", "Problem:"]],
+    ] as const) {
+      expect(getComputedStyle(table).display).toBe("block")
+      const row = within(table).getAllByRole("row")[1]!
+      expect(getComputedStyle(row).display).toBe("block")
+      expect(getComputedStyle(row).borderStyle).toBe("solid")
+      for (const label of labels) {
+        expect(within(row).getByText(label)).toBeVisible()
+      }
+    }
+    const unavailable = within(services).getAllByRole("row")[3]!
+    expect(unavailable).toHaveTextContent("Status: ✗ Unavailable")
+    expect(
+      getComputedStyle(within(unavailable).getByRole("rowheader")).overflowWrap,
+    ).toBe("anywhere")
+  })
+
+  it("makes Check again and Retry full width and at least 44 × 44 px", async () => {
+    routeFetch(
+      serviceStatusRoutes({ [errorsRoute]: () => jsonResponse(500, {}) }),
+    )
+    renderApp("/admin/status")
+
+    await screen.findByRole("table", { name: "External services" })
+    const recent = screen.getByRole("region", { name: "Recent errors" })
+    const retry = await within(recent).findByRole("button", { name: "Retry" })
+    const checkAgain = screen.getByRole("button", { name: "Check again" })
+
+    for (const button of [checkAgain, retry]) {
+      expect(getComputedStyle(button).width).toBe("100%")
+      expect(getComputedStyle(button).display).toBe("block")
+      expectTouchTarget(button)
+    }
+  })
+
+  it("sizes Check again and Retry to their text only from 40em wide", () => {
+    expect(styles).toMatch(
+      /@media \(min-width: 40em\) \{[^@]*\.service-section button \{\s*display: inline-block;\s*width: auto;/,
+    )
   })
 })

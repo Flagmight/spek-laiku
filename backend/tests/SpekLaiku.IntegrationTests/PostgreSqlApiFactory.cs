@@ -221,6 +221,17 @@ public sealed class PostgreSqlApiFactory : WebApplicationFactory<Program>, IAsyn
                 provider.GetRequiredService<ApplicationDbContext>(),
                 provider.GetRequiredService<GeneratedScheduleService>(),
                 Clock));
+            // Recorded service errors take their time, and the 30-day limit its "now", from the same clock (feature
+            // 015), so the retention and list tests can control them.
+            services.RemoveAll<IServiceErrorRecorder>();
+            services.AddSingleton<IServiceErrorRecorder>(provider => new ServiceErrorRecorder(
+                provider.GetRequiredService<IServiceScopeFactory>(),
+                Clock,
+                provider.GetRequiredService<ILogger<ServiceErrorRecorder>>()));
+            services.RemoveAll<ServiceErrorListService>();
+            services.AddScoped(provider => new ServiceErrorListService(
+                provider.GetRequiredService<ApplicationDbContext>(),
+                Clock));
         });
     }
 }

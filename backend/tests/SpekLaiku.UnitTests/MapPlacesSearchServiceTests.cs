@@ -25,6 +25,7 @@ public sealed class MapPlacesSearchServiceTests : IDisposable
     private readonly RecordingMapPlacesClient client = new() { Answer = [Museum] };
     private readonly FixedTimeProvider clock = new(DateTimeOffset.Parse("2026-11-10T12:05:00Z"));
     private readonly CapturingLoggerProvider logs = new();
+    private readonly RecordingServiceErrorRecorder errors = new();
     private readonly ILoggerFactory loggerFactory;
     private readonly ForecastPeriod period;
 
@@ -136,6 +137,112 @@ public sealed class MapPlacesSearchServiceTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => FindAsync(WithFallback()));
 
         Assert.Single(client.Calls);
+    }
+
+    // Feature 015 spec FR-009, FR-011, research section 2: each failed server is recorded with its role.
+    [Fact]
+    public async Task MainAnswers_RecordsNothing()
+    {
+        await FindAsync(WithFallback());
+
+        Assert.Empty(errors.Recorded);
+    }
+
+    [Fact]
+    public async Task MainFailsAndFallbackAnswers_RecordsTheMainFailure()
+    {
+        client.Fail(MapDataServerRole.Main, FailureKind.UnexpectedStatus);
+
+        await FindAsync(WithFallback());
+
+        var (failure, server) = Assert.Single(errors.Recorded);
+        Assert.Equal(MapDataServerRole.Main, server);
+        Assert.Equal(ExternalService.MapData, failure.Service);
+        Assert.Equal(FailureKind.UnexpectedStatus, failure.Kind);
+    }
+
+    [Fact]
+    public async Task BothFail_RecordsEachServerAndThrowsTheLastFailureUnchanged()
+    {
+        client.Fail(MapDataServerRole.Main, FailureKind.Timeout);
+        client.Fail(MapDataServerRole.Fallback, FailureKind.Network);
+
+        var thrown = await Assert.ThrowsAsync<ExternalServiceException>(() => FindAsync(WithFallback()));
+
+        Assert.Equal(
+            [(MapDataServerRole.Main, FailureKind.Timeout), (MapDataServerRole.Fallback, FailureKind.Network)],
+            errors.Recorded.Select(entry => (entry.Server!.Value, entry.Failure.Kind)));
+        Assert.Same(errors.Recorded[1].Failure, thrown);
+    }
+
+    [Fact]
+    public async Task CancelledRequest_RecordsNothing()
+    {
+        client.OnCall = _ => throw new OperationCanceledException();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => FindAsync(WithFallback()));
+
+        Assert.Empty(errors.Recorded);
+    }
+
+    [Fact]
+    public async Task OtherServicesFailure_IsNotRecordedHere()
+    {
+        client.OnCall = _ => throw new ExternalServiceException(ExternalService.Forecast, FailureKind.Timeout);
+
+        await Assert.ThrowsAsync<ExternalServiceException>(() => FindAsync(WithFallback()));
+
+        Assert.Empty(errors.Recorded);
+    }
+
+    [Fact]
+    public async Task NoTimeLeftForTheFallback_RecordsOnlyTheMainFailure()
+    {
+        client.Fail(MapDataServerRole.Main, FailureKind.Timeout);
+        MoveClockOnMainCall(TimeSpan.FromSeconds(8.5));
+
+        await Assert.ThrowsAsync<ExternalServiceException>(() => FindAsync(WithFallback()));
+
+        Assert.Equal(MapDataServerRole.Main, Assert.Single(errors.Recorded).Server);
+    }
+
+    [Fact]
+    public async Task ShortenedAttemptTimesOut_IsNotRecordedAgainstTheServer()
+    {
+        // The main server uses its 6 seconds, so the fallback gets only the 3 left and runs out of them.
+        client.Fail(MapDataServerRole.Main, FailureKind.Timeout);
+        client.Fail(MapDataServerRole.Fallback, FailureKind.Timeout);
+        MoveClockOnMainCall(TimeSpan.FromSeconds(6));
+
+        await Assert.ThrowsAsync<ExternalServiceException>(() => FindAsync(WithFallback()));
+
+        Assert.Equal(TimeSpan.FromSeconds(3), client.Calls[1].Timeout);
+        Assert.Equal(MapDataServerRole.Main, Assert.Single(errors.Recorded).Server);
+    }
+
+    [Fact]
+    public async Task ShortenedAttemptFailsOtherwise_IsRecorded()
+    {
+        client.Fail(MapDataServerRole.Main, FailureKind.Timeout);
+        client.Fail(MapDataServerRole.Fallback, FailureKind.Network);
+        MoveClockOnMainCall(TimeSpan.FromSeconds(6));
+
+        await Assert.ThrowsAsync<ExternalServiceException>(() => FindAsync(WithFallback()));
+
+        Assert.Equal(
+            [(MapDataServerRole.Main, FailureKind.Timeout), (MapDataServerRole.Fallback, FailureKind.Network)],
+            errors.Recorded.Select(entry => (entry.Server!.Value, entry.Failure.Kind)));
+    }
+
+    [Fact]
+    public async Task NoTimeLeftAtStart_RecordsNothing()
+    {
+        var deadline = RequestDeadline.Start(period);
+        clock.UtcNow += TimeSpan.FromSeconds(8.5);
+
+        await Assert.ThrowsAsync<ExternalServiceException>(() => FindAsync(WithFallback(), deadline));
+
+        Assert.Empty(errors.Recorded);
     }
 
     [Fact]
@@ -276,7 +383,8 @@ public sealed class MapPlacesSearchServiceTests : IDisposable
         new MapPlacesSearchService(
                 client,
                 Options.Create(options),
-                loggerFactory.CreateLogger<MapPlacesSearchService>())
+                loggerFactory.CreateLogger<MapPlacesSearchService>(),
+                errors)
             .FindAsync(
                 Latitude,
                 Longitude,

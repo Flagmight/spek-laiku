@@ -41,6 +41,18 @@ export function formatSavedAt(iso: string): string {
   return `Saved on ${date} at ${time}`
 }
 
+// "2026-11-30T12:05:00Z" → "Mon 30 Nov 2026 at 14:05": when a service error happened (feature 015 spec FR-008).
+// Display only.
+export function formatErrorTime(iso: string): string {
+  const { date, time } = savedAtText(iso)
+  return `${date} at ${time}`
+}
+
+// "2026-11-30T12:05:00Z" → "14:05": when the services were checked (feature 015 spec FR-005). Display only.
+export function formatCheckedAt(iso: string): string {
+  return savedAtText(iso).time
+}
+
 // A plan's dates, which need not follow each other: "Sat 21 Nov, Sun 22 Nov" (feature 010 spec US3).
 export function formatPlanDates(dates: string[]): string {
   return dates.map(formatPlanDateShort).join(", ")

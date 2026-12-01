@@ -149,7 +149,7 @@ public sealed class PlanRecheckServiceTests : IDisposable
     {
         var database = activities ?? context;
         return new PlanRecheckService(
-            new PlanSetupService(new LocationSearchService(geocoding, cache), new ForecastPeriod(clock)),
+            new PlanSetupService(new LocationSearchService(geocoding, cache, new RecordingServiceErrorRecorder()), new ForecastPeriod(clock)),
             new PlanActivityService(database, new ActivityCategoryService(database)));
     }
 }

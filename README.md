@@ -76,7 +76,7 @@ npm run build
    dotnet ef database update --project .\backend\src\SpekLaiku.Api
    ```
 
-   Run it again after pulling a feature that adds a migration. Feature 003 adds `AddActivityCategories`, which creates the `ActivityCategories` table and inserts the five starter categories. Features 004 to 009 add no migration. Feature 010 adds `AddSavedPlans`, which creates the `SavedPlans` and `GeneratedSchedules` tables. Feature 011 adds `AddSavedPlanCreatedAt`, which adds the `CreatedAtUtc` column to `SavedPlans` and fills it from each plan's saved time. Features 012, 014 and 016 add no migration.
+   Run it again after pulling a feature that adds a migration. Feature 003 adds `AddActivityCategories`, which creates the `ActivityCategories` table and inserts the five starter categories. Features 004 to 009 add no migration. Feature 010 adds `AddSavedPlans`, which creates the `SavedPlans` and `GeneratedSchedules` tables. Feature 011 adds `AddSavedPlanCreatedAt`, which adds the `CreatedAtUtc` column to `SavedPlans` and fills it from each plan's saved time. Features 012, 014 and 016 add no migration. Feature 015 adds `AddServiceErrors`, which creates the `ServiceErrors` table.
 
 3. Trust the ASP.NET Core development certificate once per machine. The sign-in cookie is `Secure`, so the API runs over https:
 
@@ -217,7 +217,7 @@ To keep the public server as the main one and use the copy only when it fails, s
 
 ## Log in and log out
 
-- **Log in page** (`/login`): email and password. An unknown email, a wrong password and a locked account all show the same message, "Error: Incorrect email or password.", so the page never reveals which accounts exist. After login a Suspended user opens the Account Suspended page; everyone else returns to the page they were sent from (`/login?returnTo=...`, only pages inside the application) or opens the home page.
+- **Log in page** (`/login`): email and password. An unknown email, a wrong password and a locked account all show the same message, "Error: Incorrect email or password.", so the page never reveals which accounts exist. After login a Suspended user opens the Account Suspended page; everyone else returns to the page they were sent from (`/login?returnTo=...`, only pages inside the application). Without one, an Active Administrator opens the Service status page and a Registered User opens the home page.
 - **Lockout**: 5 wrong passwords in a row lock the account for 15 minutes. During the lock even the correct password is refused. A successful login resets the count.
 - **Session**: the sign-in cookie expires 30 minutes after the last request and is renewed when at least half of that time has passed, so a session ends 15 to 30 minutes after the user's last action. A user whose session expired is told so on the Log in page.
 - **Log out**: the "Log out" button in the navigation ends the session and opens the home page with "✓ Success: You have logged out."
@@ -263,6 +263,15 @@ To try it, make an account an Administrator with the SQL in "Testing an Administ
 - **Who can open it**: only a signed-in Active Administrator, with the same rules as Activity categories (Log in, "Access denied", Account Suspended). The API refuses everyone else with `401` or `403` and no account data.
 
 Feature 014 adds no migration. Deleting accounts is not part of it. A user deletes their own account on the Account page (feature 016, see "Account" below). The manual checks for a release are in `specs/014-admin-accounts/quickstart.md`.
+
+## Service status
+
+- **Page** (`/admin/status`, "Service status" in the navigation, after "Home" and before "Categories"): an Active Administrator opens it after logging in, unless they were sent to Log in from another page. It has two sections that load and fail on their own.
+- **Services**: opening the page, and **Check again**, check every external service at that moment: "Weather forecast (Open-Meteo)", "Location search (Open-Meteo)", "Map data (main server)" and, only when `MapData:FallbackServer` is set, "Map data (fallback server)". Each gets one small request at the same time, with the same time limits as users' requests, and with no user's location, dates, plan or account data (a fixed point in Vilnius and the search text "Vilnius"). Each service shows "✓ Available" with its response time, or "✗ Unavailable" with the reason ("No answer within N seconds", "No connection", "Unexpected answer: status <code>" or "The answer could not be read"). The server runs one check at a time; a request that arrives during a check gets that check's result. Results are never stored, and no server address is shown.
+- **Recent errors**: each failure of those services while serving a user's request is recorded in the `ServiceErrors` table with its time, the service, the map data server (main or fallback), the kind of failure and the status code. A main server failure is recorded even when the fallback then answers. Nothing about the user or the request is kept: no position, dates, tags, search text, user id or email. Cancelled requests and the application's own "Too many requests" refusals are not recorded. Errors are kept for 30 days and at most the newest 500, and the oldest are removed automatically. The page shows the newest 50, newest first, and says how many there are when there are more. Administrators cannot add, change or delete them.
+- **Who can open it**: only a signed-in Active Administrator, with the same rules as Activity categories (Log in, "Access denied", Account Suspended). The API refuses everyone else with `401` or `403` and runs no check for them.
+
+Feature 015 adds the migration `AddServiceErrors`. The manual checks for a release are in `specs/015-service-status/quickstart.md`.
 
 ## Plan setup
 

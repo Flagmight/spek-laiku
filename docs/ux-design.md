@@ -40,7 +40,7 @@ must be explicitly justified.
 | Plan Details / Edit | Views and edits one saved plan (feature 010 shows it as saved; feature 011 adds edit, rename, duplicate and delete; feature 012 adds the plan check and **Recalculate**). | Plan owner |
 | Shared Plan and Voting | Opens a plan via link or invitation, view-only or vote (optional extension). | Registered User (invited) |
 | Account | Shows the email and Delete account (feature 016); profile details and preferences may be added later. | Registered User |
-| Admin: Service Status | Shows Open-Meteo and Overpass availability and error logs. | Administrator |
+| Admin: Service Status | Shows Open-Meteo and Overpass availability and error logs (feature 015: a live check of each external service with Check again, and the recent errors of users' requests from the last 30 days). The Administrator's page after login. | Administrator |
 | Admin: Activity Categories | Create and edit categories, their default weather limits and their OSM place mapping. | Administrator |
 | Admin: User Accounts | Lists accounts, with suspend, reactivate and delete (feature 014 adds the list, the email search, suspend and reactivate for Registered User accounts; delete comes after the MVP). | Administrator |
 | Access Denied (403) and Not Found (404) | Handles forbidden or missing pages and plans. | All users |
@@ -447,8 +447,14 @@ area.
 |  | Conflict | "Error: This category was changed by someone else. Reload it and try again." with **Reload**, at the top of the form. |
 |  | Success | "✓ Success: Category saved." |
 |  | Forbidden | A non-administrator gets Access Denied. |
-| Admin: Service Status | Loading | "Checking services…" |
-|  | Server error | "Error: Service status could not be read." with Retry. |
+| Admin: Service Status | Checking | "Checking services…" announced; the last result stays shown and **Check again** is disabled (feature 015). |
+|  | Loaded | Each service with "✓ Available" and its response time, or "✗ Unavailable" and the reason; "Checked at HH:MM" (feature 015). |
+|  | Server error | "Error: Service status could not be read." with Retry. Recent errors stays usable (feature 015). |
+|  | Recent errors loading | "Loading recent errors…" (feature 015). |
+|  | Recent errors empty | "No service errors in the last 30 days." (feature 015). |
+|  | Recent errors, more than 50 | "Showing the 50 most recent of N errors from the last 30 days." (feature 015). |
+|  | Recent errors server error | "Error: Recent errors could not be read." with Retry. Services stays usable (feature 015). |
+|  | Forbidden | A visitor goes to Log in, a Registered User gets Access Denied, a Suspended user goes to Account Suspended (feature 015). |
 | Admin: User Accounts | Loading | "Loading accounts…" (feature 014). |
 |  | Empty | "No accounts match your search." with **Clear search**. |
 |  | Server error | "Error: Accounts could not be loaded." with Retry (feature 014). |
@@ -478,7 +484,7 @@ Navigation follows the wireframes: a top bar on desktop
 
 | Item                   | Visitor | Registered User | Administrator | Suspended User |
 |------------------------|---------|-----------------|---------------|----------------|
-| Home                   | ✓       | ✓               | –             | ✓              |
+| Home                   | ✓       | ✓               | ✓             | ✓              |
 | Create plan            | ✓       | ✓               | –             | –              |
 | My plans               | –       | ✓               | –             | –              |
 | Account                | –       | ✓               | –             | –              |
@@ -488,7 +494,9 @@ Navigation follows the wireframes: a top bar on desktop
 | Log in / Register      | ✓       | –               | –             | –              |
 | Log out                | –       | ✓               | ✓             | ✓              |
 
-2\. Secondary navigation
+An Active Administrator sees the items in this order: Home, Service status, Categories, Users, Log out (feature 015). A Suspended Administrator sees only Home and Log out.
+
+2. Secondary navigation
 
 | Element | Where it appears | What it does |
 |----|----|----|
@@ -559,7 +567,7 @@ until it is unreadable.
 | Plan Problems and Alternatives | Option table with details | Options as cards. Choosing one is a large tap target. |
 | My Plans | From 1024 px: a 60rem-wide page and a table with fixed columns that wraps only between words, Open, Duplicate and Delete as matching buttons on one line in the last column | Below 1024 px: plan name as card title, the buttons below it. Delete still asks for confirmation. |
 | Admin: Activity Categories | List on the left, edit form on the right | List first, form below. Editing a category scrolls to the form. |
-| Admin: Service Status / Users | Tables | Cards with the status as a word ("✓ Available", "✗ Unavailable") |
+| Admin: Service Status / Users | Tables | Cards with labelled values and the status as a word ("✓ Available", "✗ Unavailable"). Service status: Services first, then Recent errors; **Check again** and **Retry** full width (feature 015). |
 
 **4. Intentional exceptions**
 

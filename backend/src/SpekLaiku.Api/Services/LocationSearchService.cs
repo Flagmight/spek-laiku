@@ -6,9 +6,13 @@ namespace SpekLaiku.Api.Services;
 /// <summary>
 /// Searches and looks up places in Lithuania (spec FR-004 to FR-006). Answers are cached for an hour so
 /// repeated searches and the later check rarely reach the external service (research section 5);
-/// failures are not cached and reach <c>ApiExceptionHandler</c>.
+/// failures are not cached: they are recorded for the Service status page (feature 015 spec FR-009) and reach
+/// <c>ApiExceptionHandler</c>.
 /// </summary>
-public sealed class LocationSearchService(IGeocodingClient geocodingClient, IMemoryCache cache)
+public sealed class LocationSearchService(
+    IGeocodingClient geocodingClient,
+    IMemoryCache cache,
+    IServiceErrorRecorder errorRecorder)
 {
     public const int MinQueryLength = 2;
     public const int MaxQueryLength = 100;
@@ -40,7 +44,7 @@ public sealed class LocationSearchService(IGeocodingClient geocodingClient, IMem
             return LocationSearchResult.Success(cached);
         }
 
-        var places = await geocodingClient.SearchAsync(searched, cancellationToken);
+        var places = await RecordingFailuresAsync(() => geocodingClient.SearchAsync(searched, cancellationToken));
         IReadOnlyList<PlaceLocation> locations = places.Where(IsInLithuania).Take(MaxResults).Select(ToLocation).ToList();
         cache.Set(cacheKey, locations, CacheDuration);
         foreach (var location in locations)
@@ -59,7 +63,7 @@ public sealed class LocationSearchService(IGeocodingClient geocodingClient, IMem
             return cached;
         }
 
-        var place = await geocodingClient.GetAsync(id, cancellationToken);
+        var place = await RecordingFailuresAsync(() => geocodingClient.GetAsync(id, cancellationToken));
         if (place is null || !IsInLithuania(place))
         {
             return null;
@@ -68,6 +72,20 @@ public sealed class LocationSearchService(IGeocodingClient geocodingClient, IMem
         var location = ToLocation(place);
         cache.Set(PlaceKey(id), location, CacheDuration);
         return location;
+    }
+
+    // A failed call is recorded and thrown on unchanged; a cancelled request is not a failure and is not recorded.
+    private async Task<T> RecordingFailuresAsync<T>(Func<Task<T>> call)
+    {
+        try
+        {
+            return await call();
+        }
+        catch (ExternalServiceException failure)
+        {
+            await errorRecorder.RecordAsync(failure, server: null);
+            throw;
+        }
     }
 
     private static string PlaceKey(long id) => "location:" + id;

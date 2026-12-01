@@ -17,6 +17,11 @@ import {
   suspendedUser,
   withStatus,
 } from "./adminAccountsFixtures"
+import {
+  oneUnavailable,
+  serviceStatusRoutes,
+  statusRoute,
+} from "./serviceStatusFixtures"
 import { openCategories } from "./planCategories"
 import { openAdvancedSettings, openPlaces } from "./planToggles"
 import {
@@ -315,6 +320,7 @@ describe("keyboard use of the Activity categories page", () => {
     const expected = [
       screen.getByRole("link", { name: "Skip to main content" }),
       screen.getByRole("link", { name: "Home" }),
+      screen.getByRole("link", { name: "Service status" }),
       screen.getByRole("link", { name: "Categories" }),
       screen.getByRole("link", { name: "Users" }),
       screen.getByRole("button", { name: "Log out" }),
@@ -367,8 +373,8 @@ describe("keyboard use of the Activity categories page", () => {
     const user = userEvent.setup()
     renderApp("/admin/categories")
     await screen.findByRole("button", { name: "Edit Museum" })
-    // Skip link, Home, Categories, Users (feature 014), Log out, then Create category.
-    for (let step = 0; step < 6; step++) {
+    // Skip link, Home, Service status, Categories, Users (feature 014), Log out, then Create category.
+    for (let step = 0; step < 7; step++) {
       await user.tab()
     }
     expect(
@@ -1302,6 +1308,7 @@ describe("keyboard use of the User accounts page", () => {
     const expected = [
       screen.getByRole("link", { name: "Skip to main content" }),
       screen.getByRole("link", { name: "Home" }),
+      screen.getByRole("link", { name: "Service status" }),
       screen.getByRole("link", { name: "Categories" }),
       screen.getByRole("link", { name: "Users" }),
       screen.getByRole("button", { name: "Log out" }),
@@ -1447,6 +1454,78 @@ describe("keyboard use of the Account page", () => {
 
     expect(
       await screen.findByText("✓ Success: Your account has been deleted."),
+    ).toBeInTheDocument()
+  })
+})
+
+// The Service status page (feature 015 User Story 5, spec FR-016).
+describe("Service status keyboard use", () => {
+  it("reaches Check again with Tab, runs it with Enter and keeps focus on it after the check", async () => {
+    let answer: (response: Response) => void = () => {}
+    let calls = 0
+    const { requests } = routeFetch(
+      serviceStatusRoutes({
+        [statusRoute]: () => {
+          calls += 1
+          return calls === 1
+            ? jsonResponse(200, oneUnavailable)
+            : new Promise<Response>((resolve) => {
+                answer = resolve
+              })
+        },
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp("/admin/status")
+    await screen.findByRole("table", { name: "External services" })
+    await screen.findByRole("table", { name: "Recent service errors" })
+    const checkAgain = screen.getByRole("button", { name: "Check again" })
+
+    // Skip link, Home, Service status, Categories, Users, Log out, then Check again.
+    for (let step = 0; step < 7; step++) {
+      await user.tab()
+    }
+    expect(checkAgain).toHaveFocus()
+    await user.keyboard("{Enter}")
+
+    expect(checkAgain).toHaveAttribute("aria-disabled", "true")
+    expect(checkAgain).toHaveFocus()
+    answer(jsonResponse(200, oneUnavailable))
+    await waitFor(() =>
+      expect(checkAgain).toHaveAttribute("aria-disabled", "false"),
+    )
+    expect(checkAgain).toHaveFocus()
+    expect(
+      requests.filter(
+        (request) => request.path === "/api/admin/service-status",
+      ),
+    ).toHaveLength(2)
+  })
+
+  it("reaches Retry with Tab and runs it with Enter", async () => {
+    let fail = true
+    routeFetch(
+      serviceStatusRoutes({
+        [statusRoute]: () =>
+          fail ? jsonResponse(500, {}) : jsonResponse(200, oneUnavailable),
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp("/admin/status")
+    const services = await screen.findByRole("region", { name: "Services" })
+    const retry = await within(services).findByRole("button", { name: "Retry" })
+    await screen.findByRole("table", { name: "Recent service errors" })
+
+    // Skip link, Home, Service status, Categories, Users, Log out, then Retry.
+    for (let step = 0; step < 7; step++) {
+      await user.tab()
+    }
+    expect(retry).toHaveFocus()
+    fail = false
+    await user.keyboard("{Enter}")
+
+    expect(
+      await screen.findByRole("table", { name: "External services" }),
     ).toBeInTheDocument()
   })
 })

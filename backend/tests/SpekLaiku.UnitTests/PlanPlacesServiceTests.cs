@@ -228,12 +228,12 @@ public sealed class PlanPlacesServiceTests : IDisposable
         var activities = activitiesContext ?? context;
         return new PlanPlacesService(
             new PlanRecheckService(
-                new PlanSetupService(new LocationSearchService(geocoding, cache), period),
+                new PlanSetupService(new LocationSearchService(geocoding, cache, new RecordingServiceErrorRecorder()), period),
                 new PlanActivityService(activities, new ActivityCategoryService(activities))),
             tagsContext ?? activitiesContext ?? context,
             new NearbyPlacesService(
                 new MapPlacesSearchService(
-                    mapPlaces, Options.Create(new MapDataOptions()), NullLogger<MapPlacesSearchService>.Instance),
+                    mapPlaces, Options.Create(new MapDataOptions()), NullLogger<MapPlacesSearchService>.Instance, new RecordingServiceErrorRecorder()),
                 cache,
                 period,
                 options),

@@ -13,6 +13,9 @@ public sealed class RecordingForecastClient : IForecastClient
     /// <summary>When set, every call throws it, as the real client does for a service failure.</summary>
     public ExternalServiceException? Failure { get; set; }
 
+    /// <summary>Runs at the start of each call, for example to move a test clock or to throw (feature 015).</summary>
+    public Action? OnCall { get; set; }
+
     public List<(double Latitude, double Longitude, DateOnly FirstDate, DateOnly LastDate)> Calls { get; } = [];
 
     public Task<HourlyForecast> GetAsync(
@@ -23,6 +26,7 @@ public sealed class RecordingForecastClient : IForecastClient
         CancellationToken cancellationToken)
     {
         Calls.Add((latitude, longitude, firstDate, lastDate));
+        OnCall?.Invoke();
         if (Failure is not null)
         {
             throw Failure;

@@ -1,10 +1,31 @@
 import { describe, expect, it } from "vitest"
 import {
+  formatCheckedAt,
+  formatErrorTime,
   formatPlanDates,
   formatRegistrationDate,
   formatSavedAt,
   formatSavedDate,
 } from "../helpers/formatSavedAt"
+
+describe("formatErrorTime and formatCheckedAt (feature 015)", () => {
+  it("shows a service error's winter time in Lithuanian time", () => {
+    expect(formatErrorTime("2026-11-30T12:05:00Z")).toBe(
+      "Mon 30 Nov 2026 at 14:05",
+    )
+  })
+
+  it("shows a service error's summer time in Lithuanian time", () => {
+    expect(formatErrorTime("2026-07-04T21:30:00Z")).toBe(
+      "Sun 5 Jul 2026 at 00:30",
+    )
+  })
+
+  it("shows when the services were checked as the Lithuanian time alone", () => {
+    expect(formatCheckedAt("2026-11-30T12:05:03Z")).toBe("14:05")
+    expect(formatCheckedAt("2026-07-04T21:30:00Z")).toBe("00:30")
+  })
+})
 
 describe("formatSavedAt", () => {
   it("shows a winter time in Lithuanian time (UTC+2)", () => {

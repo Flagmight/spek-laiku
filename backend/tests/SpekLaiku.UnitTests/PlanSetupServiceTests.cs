@@ -20,7 +20,7 @@ public sealed class PlanSetupServiceTests : IDisposable
     public PlanSetupServiceTests()
     {
         var clock = new FixedTimeProvider(DateTimeOffset.Parse("2026-11-04T10:00:00Z"));
-        service = new PlanSetupService(new LocationSearchService(client, cache), new ForecastPeriod(clock));
+        service = new PlanSetupService(new LocationSearchService(client, cache, new RecordingServiceErrorRecorder()), new ForecastPeriod(clock));
     }
 
     [Fact]

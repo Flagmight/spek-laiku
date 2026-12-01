@@ -37,7 +37,9 @@ export interface RecordedRequest {
   body: unknown
 }
 
-type RouteHandler = (request: RecordedRequest) => Response | Promise<Response>
+export type RouteHandler = (
+  request: RecordedRequest,
+) => Response | Promise<Response>
 
 // Stubs fetch with a handler per "METHOD /path", for example "GET /api/auth/me" or
 // "PUT /api/admin/categories/<id>". Each call runs its handler, so it returns a fresh Response.

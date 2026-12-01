@@ -93,6 +93,43 @@ describe("LoginPage", () => {
     expect(navigation.queryByRole("link", { name: "Register" })).toBeNull()
   })
 
+  // Feature 015 spec FR-015, User Story 4.
+  it("opens Service status after an Administrator logs in", async () => {
+    const administrator: CurrentUser = {
+      ...signedInUser,
+      role: "Administrator",
+    }
+    let signedIn = false
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string) => {
+        switch (path) {
+          case "/api/auth/login":
+            signedIn = true
+            return Promise.resolve(jsonResponse(200, administrator))
+          case "/api/auth/me":
+            return Promise.resolve(
+              signedIn ? jsonResponse(200, administrator) : jsonResponse(401),
+            )
+          case "/api/admin/service-errors":
+            return Promise.resolve(jsonResponse(200, { total: 0, errors: [] }))
+          default:
+            // The live check is still running.
+            return new Promise<Response>(() => {})
+        }
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp("/login")
+    await fillForm(user)
+
+    await user.click(submitButton())
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Service status" }),
+    ).toBeInTheDocument()
+  })
+
   it("shows and announces 'Logging you in…' and disables the button while pending", async () => {
     stubApi(() => new Promise<Response>(() => {}))
     const user = userEvent.setup()

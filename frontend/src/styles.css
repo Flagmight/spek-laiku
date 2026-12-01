@@ -807,6 +807,22 @@ main a.row-action {
   color: #1d4ed8;
 }
 
+/* Service status (feature 015). The services and the recent errors reuse the saved plans table and cards above.
+   On phones Check again and Retry are full width (docs/ux-design.md section 8). Check again stays focusable
+   while a check runs, so it is marked aria-disabled instead of disabled, and looks like a disabled button. */
+.service-section button {
+  display: block;
+  width: 100%;
+  margin: 8px 0 0;
+}
+
+.service-section button[aria-disabled="true"] {
+  border-color: #9aa5b1;
+  background: #9aa5b1;
+  color: #ffffff;
+  cursor: not-allowed;
+}
+
 /* "Editing '<name>'": the framed notice of the planning steps, with Cancel editing below the text. */
 .editing-notice p {
   margin: 0;
@@ -1107,6 +1123,12 @@ main a.row-action {
     display: inline-block;
     width: auto;
     margin: 0;
+  }
+
+  /* Check again and Retry on the Service status page fit their text (feature 015). */
+  .service-section button {
+    display: inline-block;
+    width: auto;
   }
 }
 

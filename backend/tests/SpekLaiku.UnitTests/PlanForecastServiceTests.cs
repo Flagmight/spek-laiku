@@ -210,9 +210,9 @@ public sealed class PlanForecastServiceTests : IDisposable
         var database = activities ?? context;
         return new PlanForecastService(
             new PlanRecheckService(
-                new PlanSetupService(new LocationSearchService(geocoding, cache), period),
+                new PlanSetupService(new LocationSearchService(geocoding, cache, new RecordingServiceErrorRecorder()), period),
                 new PlanActivityService(database, new ActivityCategoryService(database))),
-            new WeatherForecastService(forecastClient, cache, period, options),
+            new WeatherForecastService(forecastClient, cache, period, options, new RecordingServiceErrorRecorder()),
             period,
             options);
     }

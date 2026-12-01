@@ -5,6 +5,8 @@ import { useAccountDeletionStore } from "../stores/useAccountDeletionStore"
 import { useAccountStatusStore } from "../stores/useAccountStatusStore"
 import { useActivityCategoriesStore } from "../stores/useActivityCategoriesStore"
 import { useAdminAccountsStore } from "../stores/useAdminAccountsStore"
+import { useServiceErrorsStore } from "../stores/useServiceErrorsStore"
+import { useServiceStatusStore } from "../stores/useServiceStatusStore"
 import { useCategoryFormStore } from "../stores/useCategoryFormStore"
 import {
   initialCurrentUserState,
@@ -66,6 +68,8 @@ afterEach(() => {
   usePlanEditStore.setState(initialPlanEditState)
   useRenamePlanStore.getState().reset()
   useAdminAccountsStore.getState().reset()
+  useServiceErrorsStore.getState().reset()
+  useServiceStatusStore.getState().reset()
   useAccountStatusStore.getState().reset()
   useAccountDeletionStore.getState().reset()
   // The plan setup store saves itself to sessionStorage; nothing may carry over to the next test.
