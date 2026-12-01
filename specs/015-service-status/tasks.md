@@ -257,11 +257,11 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Backend for User Story 1
 
-- [ ] T023 [US1] Create `backend/src/SpekLaiku.Api/Services/ServiceStatusReport.cs`:
+- [x] T023 [US1] Create `backend/src/SpekLaiku.Api/Services/ServiceStatusReport.cs`:
   - `enum CheckedService { Forecast, LocationSearch, MapDataMain, MapDataFallback }`;
   - `record ServiceCheck(CheckedService Service, bool Available, TimeSpan? ResponseTime, TimeSpan TimeLimit, FailureKind? Kind, int? StatusCode)`;
   - `record ServiceStatusReport(DateTimeOffset CheckedAt, IReadOnlyList<ServiceCheck> Services)`.
-- [ ] T024 [US1] Create `backend/src/SpekLaiku.Api/Services/ServiceStatusService.cs`, scoped, built from `(IForecastClient, IGeocodingClient, IMapPlacesClient, IOptions<MapDataOptions>, ForecastPeriod, TimeProvider)`:
+- [x] T024 [US1] Create `backend/src/SpekLaiku.Api/Services/ServiceStatusService.cs`, scoped, built from `(IForecastClient, IGeocodingClient, IMapPlacesClient, IOptions<MapDataOptions>, ForecastPeriod, TimeProvider)`:
   - **Constants**: `CheckLatitude = 54.6872`, `CheckLongitude = 25.2797`, `CheckSearchText = "Vilnius"`, `CheckTag = "amenity=townhall"`, `CheckRadiusKm = 1`.
   - **`CheckAsync(CancellationToken)`**: runs one check per service at the same time (`Task.WhenAll`), in the order of FR-002, with the map data servers from `options.Value.Servers()`:
     - **Forecast**: `GetAsync(point, today, today)`, where `today` is the first date of `forecastPeriod.GetCurrent()`.
@@ -275,16 +275,16 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **Time limits**: `OpenMeteoForecastClient.Timeout`, `OpenMeteoGeocodingClient.Timeout`, and `server.Timeout`.
   - **`CheckedAt`**: `clock.GetUtcNow()` at the end.
   - **Never records**: it never calls `IServiceErrorRecorder` and never uses the caching services (research section 5).
-- [ ] T025 [US1] Create `backend/src/SpekLaiku.Api/Services/ServiceCheckRunner.cs`, a singleton built from `(IServiceScopeFactory scopes)`:
+- [x] T025 [US1] Create `backend/src/SpekLaiku.Api/Services/ServiceCheckRunner.cs`, a singleton built from `(IServiceScopeFactory scopes)`:
   - **`Task<ServiceStatusReport> RunAsync(CancellationToken requestToken)`**: under a lock, reuse the running task or start a new one. A new task creates a scope, resolves `ServiceStatusService`, and runs `CheckAsync` with a `CancellationTokenSource` cancelled after `CheckDeadline = TimeSpan.FromSeconds(12)`; when it ends, it clears the running task.
   - **Shared check**: return `task.WaitAsync(requestToken)`, so a caller who leaves does not stop the shared check (research section 6).
   - **Registration**: register both services in `Program.cs`.
-- [ ] T026 [US1] Add the status endpoint:
+- [x] T026 [US1] Add the status endpoint:
   - **`DTOs/Responses/ServiceStatusResponse.cs`**: `DateTimeOffset CheckedAt`, `IReadOnlyList<ServiceCheckResponse> Services`.
   - **`ServiceCheckResponse.cs`**: `string Service`, `bool Available`, `int? ResponseTimeMs`, `int TimeoutSeconds`, `ServiceFailureResponse? Failure`, where `ServiceFailureResponse` is `(string Kind, int? StatusCode)`.
   - **Mappings**: add them to `ServiceStatusMappingProfile`, with service names `forecast`, `locationSearch`, `mapDataMain` and `mapDataFallback`, and the time in whole milliseconds and whole seconds.
   - **Endpoint**: `[HttpGet("service-status")]` on `AdminServiceStatusController`, which awaits `runner.RunAsync(cancellationToken)` and maps the report.
-- [ ] T027 [US1] Add the backend tests:
+- [x] T027 [US1] Add the backend tests:
   - **Test clock and clients first** (analysis U1, U2):
     - **`FixedTimeProvider`**: in both `backend/tests/SpekLaiku.UnitTests/FixedTimeProvider.cs` and `backend/tests/SpekLaiku.IntegrationTests/FixedTimeProvider.cs`, override `GetTimestamp()` to return `UtcNow.UtcTicks` and `TimestampFrequency` to return `TimeSpan.TicksPerSecond`. Moving `UtcNow` then moves `GetElapsedTime`, so response times in tests are exact, not taken from the real stopwatch (constitution III). Run the existing unit and integration tests to confirm they still pass.
     - **Recording clients**: give `RecordingForecastClient` and `RecordingGeocodingClient` an `Action? OnCall` run at the start of each call, as `RecordingMapPlacesClient` has. They already have a settable `Failure`. Each check can then move the clock and fail on its own.
@@ -307,7 +307,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - no `ServiceErrors` row is added (rows at the test's clock time);
     - the answer body contains no `http` and no address.
   - **Check updates**: update `ServiceErrorMappingTests` for the new mappings.
-- [ ] T028 [P] [US1] Create `frontend/src/stores/useServiceStatusStore.ts`:
+- [x] T028 [P] [US1] Create `frontend/src/stores/useServiceStatusStore.ts`:
   - states `idle | checking | loaded | error`, with `report`, `controller`;
   - `check()` is ignored while `checking`, keeps the last report shown while checking, and uses `startTimeout(controller, serviceCheckTimeoutMs)`;
   - `reset()`;
@@ -315,7 +315,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - export `checkingMessage = "Checking services…"` and `statusReadFailedMessage = formatErrorMessage("Service status could not be read.")`.
 
   Reset it in `tests/setup.ts`. Add `tests/useServiceStatusStore.test.ts`, covering checking, loaded, error, a second `check()` ignored while checking, the 15 s abort, 401 and 403.
-- [ ] T029 [US1] Create `frontend/src/components/serviceStatusSection.tsx`, a `<section aria-labelledby>` with an h2 "Services":
+- [x] T029 [US1] Create `frontend/src/components/serviceStatusSection.tsx`, a `<section aria-labelledby>` with an h2 "Services":
   - **Status region**: says "Checking services…" while checking and "Services checked at HH:MM." after.
   - **Table**: `class="saved-plans service-list"`, captioned "External services", with the columns Service, Status, Response time and Problem. Each row shows:
     - the service name as the row header;
@@ -327,14 +327,18 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **Below the table**: "Checked at HH:MM".
   - **Check again**: a `type="button"` button, disabled while checking.
   - **Error state**: the error message with **Retry**.
-- [ ] T030 [US1] In `ServiceStatusPage.tsx`, put `ServiceStatusSection` above `ServiceErrorsSection`, start the check on mount, and reset its store on unmount. Extend `tests/ServiceStatusPage.test.tsx` with a `describe("Services")`:
+- [x] T030 [US1] In `ServiceStatusPage.tsx`, put `ServiceStatusSection` above `ServiceErrorsSection`, start the check on mount, and reset its store on unmount. Extend `tests/ServiceStatusPage.test.tsx` with a `describe("Services")`:
   - "Checking services…" announced;
   - three or four rows with ✓ or ✗ and words, the response time "0.4 s" and "Checked at 14:05";
   - each reason text;
   - Check again disabled while checking, then enabled with focus kept on it;
   - the server error with Retry;
   - a failing check does not hide Recent errors, and a failing error list does not hide Services.
-- [ ] T031 [US1] Run the full backend and frontend checks. All must pass.
+- [x] T031 [US1] Run the full backend and frontend checks. All must pass.
+  - Result (2026-12-01): all passing.
+    - **Backend**: build with 0 warnings, **876 unit** (+20) and **550 integration** (+5) tests, format clean.
+    - **Frontend**: lint and `format:check` clean, **105 files and 1582 tests** (+14), build clean.
+    - **T029 note**: Check again uses `aria-disabled` instead of `disabled` while a check runs, so it keeps keyboard focus (User Story 5); clicking it then does nothing. The T030 test checks `aria-disabled` and focus.
 
 **Checkpoint**: Both sections work. Stop for review.
 
@@ -346,22 +350,26 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 **Independent Test**: Call both endpoints as each role; only the Active Administrator gets 200, and no check runs for the others.
 
-- [ ] T032 [US3] Create `backend/tests/SpekLaiku.IntegrationTests/ServiceStatusAuthorizationTests.cs`. For both `GET /api/admin/service-status` and `GET /api/admin/service-errors`:
+- [x] T032 [US3] Create `backend/tests/SpekLaiku.IntegrationTests/ServiceStatusAuthorizationTests.cs`. For both `GET /api/admin/service-status` and `GET /api/admin/service-errors`:
   - a visitor gets 401 with an empty body;
   - an Active Registered User, a Suspended Registered User and a Suspended Administrator each get 403;
   - after each refusal, the fake clients' call counts are unchanged and no `ServiceErrors` row is added.
 
   This covers constitution III.
-- [ ] T033 [US3] In `frontend/src/components/topNavigation.tsx`, add `<NavLink to="/admin/status">Service status</NavLink>` for Active Administrators, before "Categories", and update the component comment. Update the tests:
+- [x] T033 [US3] In `frontend/src/components/topNavigation.tsx`, add `<NavLink to="/admin/status">Service status</NavLink>` for Active Administrators, before "Categories", and update the component comment. Update the tests:
   - **`tests/topNavigation.test.tsx`**: the order Home, Service status, Categories, Users, Log out for an Active Administrator; not shown to a visitor, a Registered User or a Suspended user.
   - **`tests/keyboard.test.tsx`**: the admin tab order at about line 318 gains "Service status" after "Home", and the "creates a category using only the keyboard" walk at about line 370 needs one more Tab (update its comment to "Skip link, Home, Service status, Categories, Users (feature 014), Log out").
   - **Search**: find any other test that lists the admin navigation (`grep -rn '"Categories"' frontend/src/tests`) and update it the same way, keeping every assertion.
-- [ ] T034 [US3] Add the route tests to `tests/ServiceStatusPage.test.tsx`, in a `describe("access")`:
+- [x] T034 [US3] Add the route tests to `tests/ServiceStatusPage.test.tsx`, in a `describe("access")`:
   - a visitor on `/admin/status` goes to `/login` with "Log in to continue.", and comes back to `/admin/status` after logging in as an Administrator;
   - an Active Registered User sees Access Denied;
   - a Suspended user goes to `/account-suspended`;
   - none of them requests `/api/admin/service-status` or `/api/admin/service-errors`.
-- [ ] T035 [US3] Run the full checks. All must pass.
+- [x] T035 [US3] Run the full checks. All must pass.
+  - Result (2026-12-01): all passing.
+    - **Backend**: build with 0 warnings, **876 unit** and **560 integration** (+10) tests, format clean.
+    - **Frontend**: lint and `format:check` clean, **105 files and 1587 tests** (+5), build clean.
+    - **T033 note**: the search found the admin navigation only in `topNavigation.test.tsx` and two tab orders in `keyboard.test.tsx` (Categories page and Users page); all three now include Service status. A Suspended Registered User row was added to the navigation test.
 
 **Checkpoint**: Access is enforced and visible. Stop for review.
 
@@ -369,7 +377,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ## Phase 6: User Story 4 - Land on Service status after logging in (Priority: P2)
 
-- [ ] T036 [US4] In `frontend/src/helpers/loginDestination.ts`:
+- [x] T036 [US4] In `frontend/src/helpers/loginDestination.ts`:
   - after the Suspended check, return `safeReturnTo(returnTo) ?? (user.role === "Administrator" ? "/admin/status" : "/")`;
   - replace the "Feature 015 changes…" sentence of the comment with the rule (feature 015 FR-015).
 
@@ -377,7 +385,11 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **`tests/loginDestination.test.ts`**: an Administrator without a return address goes to `/admin/status`, and with a safe one to it; a Registered User is unchanged; a Suspended Administrator still goes to `/account-suspended`.
   - **`tests/LoginPage.test.tsx`**: an Administrator logging in lands on Service status.
   - **Other tests**: any test that expected Home after an Administrator logged in now expects `/admin/status`. Find them by running the suite, and change only the expected address.
-- [ ] T037 [US4] Run the full checks. All must pass.
+- [x] T037 [US4] Run the full checks. All must pass.
+  - Result (2026-12-01): all passing.
+    - **Backend**: no backend file changed in Phase 6, so the T035 run stands (876 unit, 560 integration, format clean); it runs again in T041.
+    - **Frontend**: lint and `format:check` clean, **105 files and 1589 tests** (+2), build clean.
+    - **T036 note**: the full suite found no other test that expected Home after an Administrator logged in, so only `loginDestination.test.ts` and `LoginPage.test.tsx` changed.
 
 **Checkpoint**: Administrators land on Service status. Stop for review.
 
@@ -385,7 +397,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ## Phase 7: User Story 5 - Keyboard, screen reader and phone (Priority: P2)
 
-- [ ] T038 [US5] Add the styles and the accessibility tests:
+- [x] T038 [US5] Add the styles and the accessibility tests:
   - **`frontend/src/styles.css`**: add only what the reused `saved-plans` card and table rules do not already give `.service-list`. Its buttons (Check again, Retry) are full width on phones and sized to their text from 40em, like `.accounts` buttons. No rule changes `.accounts` or `.saved-plan-list`.
   - **`tests/responsive.test.tsx`**: at 320 px (the CSS rules, as jsdom does no layout), the service and error rows are cards with visible labels, the buttons are full width and 44 × 44 px, and the status is shown in words.
   - **`tests/accessibility.test.tsx`**:
@@ -395,7 +407,11 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - every status has ✓ or ✗ and a word;
     - the status regions announce the check and the loading without moving focus.
   - **`tests/keyboard.test.tsx`**: Tab reaches Check again and Retry, Enter runs them, and focus stays on Check again after the check.
-- [ ] T039 [US5] Run the full checks. All must pass.
+- [x] T039 [US5] Run the full checks. All must pass.
+  - Result (2026-12-01): all passing.
+    - **Backend**: no backend file changed in Phase 7, so the T035 run stands; it runs again in T041.
+    - **Frontend**: lint and `format:check` clean, **105 files and 1598 tests** (+9), build clean.
+    - **T038 notes**: both sections got the class `service-section`, which holds the button rules. Check again, being `aria-disabled` rather than `disabled` while checking, gets the disabled look from `.service-section button[aria-disabled="true"]`. The shared answers are in `tests/serviceStatusFixtures.ts`, and `renderApp.tsx` now exports its `RouteHandler` type for it.
 
 **Checkpoint**: All five user stories work. Stop for review.
 
@@ -403,7 +419,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T040 [P] Update the documentation:
+- [x] T040 [P] Update the documentation:
   - **`README.md`**:
     - **New "Service status" section** after "User accounts": the page, the four services and how they are checked (live, never stored), Recent errors (what is recorded, never user data, 30 days or 500, 50 shown), and that Administrators land there after login.
     - **"Run the application"**: add "Feature 015 adds `AddServiceErrors`, which creates the `ServiceErrors` table." to the migration list.
@@ -416,8 +432,16 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **`docs/architecture.md`**: the 015 row, and the `ServiceErrors` table if the document lists tables.
 
   Record the result here.
-- [ ] T041 Run the full checks one at a time in the foreground, and record the counts against T002.
-- [ ] T042 Review `git diff main...HEAD` and record the result here:
+  - Result (2026-12-01): done.
+    - **README**: a new "Service status" section after "User accounts"; `AddServiceErrors` in the migration list; the Administrator's after-login page in "Log in and log out".
+    - **docs/ux-design.md**: section 1 row; section 6 states (Checking, Loaded, Server error, Recent errors loading, empty, more than 50, error, Forbidden); section 7 the Administrator order, and the Home row for Administrators corrected from "–" to "✓" (the navigation has always shown Home to them); the after-login row already said Service status; section 8 row.
+    - **docs/architecture.md**: the 015 row (FR-040 for Administrators, the `ServiceErrors` table, dependency 017 for the fallback server). The document lists no tables, so none was added.
+- [x] T041 Run the full checks one at a time in the foreground, and record the counts against T002.
+  - Result (2026-12-01), after the T043 fixes: all passing.
+    - **Backend**: build with 0 warnings; **878 unit** (T002: 829, +49) and **561 integration** (T002: 527, +34) tests; format clean.
+    - **Frontend**: lint and `format:check` clean; **105 files and 1599 tests** (T002: 100 files and 1524 tests, +5 files and +75 tests); build clean.
+    - Run once, after T043, instead of before and after it, because T042 and T043 changed no code until their fixes.
+- [x] T042 Review `git diff main...HEAD` and record the result here:
   - **Files**: only the files of plan.md "Source Code", plus docs and specs.
   - **Migration**: one migration, `AddServiceErrors`, and no change to earlier migrations.
   - **Packages**: none added.
@@ -425,7 +449,23 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **Sizes**: each C# class under 200 lines, and each React file under about 200.
   - **Privacy**: no logger call in the new code passes a position, text, address or user id.
   - **Tests**: no existing test weakened.
-- [ ] T043 Run `/code-review` and `/security-review` (this feature stores data and adds admin endpoints). Record the tools, the important findings, the changes made, and the findings not applied with reasons. Apply the accepted fixes, each with a test where it changes behaviour, then run T041 again.
+  - Result (2026-12-01), against `main` with the uncommitted Phase 4 to 8 work included (91 files):
+    - **Files**: the backend, frontend and test files of plan.md "Source Code", `README.md`, `docs/ux-design.md`, `docs/architecture.md` and `specs/015-service-status/`. Nothing else.
+    - **Migration**: one, `20261130144104_AddServiceErrors` with its Designer file and the model snapshot. No earlier migration changed.
+    - **Packages**: none added (no `.csproj` or `package.json` change).
+    - **Leftovers**: none found (searched the added lines for `TODO`, `FIXME`, `.only(`, `console.log`, `debugger` and commented-out code).
+    - **Sizes**: every new or changed C# class is under 200 lines (the largest is `Program.cs` at 177; the generated snapshot is excluded). Every React file is under 200 lines (`serviceStatusSection.tsx` 98).
+    - **Privacy**: the only new log call is the recorder's "Service error could not be recorded: {ExceptionType}", which logs the exception type only.
+    - **Tests**: the removed test lines are constructor calls given the new recorder, the admin navigation and tab orders that gained Service status, and the Administrator login destination split into its own test. No assertion was dropped.
+- [x] T043 Run `/code-review` and `/security-review` (this feature stores data and adds admin endpoints). Record the tools, the important findings, the changes made, and the findings not applied with reasons. Apply the accepted fixes, each with a test where it changes behaviour, then run T041 again.
+  - Result (2026-12-01):
+    - **Tools**: `/code-review` (medium, against `main`, including the uncommitted work) and `/security-review`.
+    - **Security review**: no findings. It checked the Active Administrator policy on both endpoints, the login destination (`safeReturnTo` unchanged), what is stored in `ServiceErrors` and logged (enums, status code, time and the exception type only), the API answers (no address or exception text) and the rendering (React text only).
+    - **Code review**, 5 findings:
+      1. **Applied**: when the main map data server failed, the request waited for the error to be saved before trying the fallback, using up the 9-second budget if the database is slow. 2. **Applied**: the same wait, with no limit, held back the user's error answer in forecast and location search. Fix for both: `ServiceErrorRecorder.TimeLimit` (2 seconds) cancels the insert and the retention deletes; a timeout is logged like any other recording failure. Test: `ServiceErrorRetentionTests.ASlowDatabase_IsGivenUpAfterTheTimeLimit` (an interceptor stalls the insert; recording returns within the limit, logs a warning and adds no row).
+      3. **Applied**: an attempt cut short by the request deadline that then timed out was recorded as that server's failure. `MapPlacesSearchService` now does not record a timeout when the attempt got less than the server's own waiting time (the client still logs it). Tests: `ShortenedAttemptTimesOut_IsNotRecordedAgainstTheServer` and `ShortenedAttemptFailsOtherwise_IsRecorded`.
+      4. **Applied**: after a failed Check again, the previous result was still shown beside the error. The store now drops the report on failure. Test: `useServiceStatusStore.test.ts` "drops the last report when Check again fails…".
+      5. **Not applied**: "Services checked at HH:MM." in the status region and "Checked at HH:MM" below the table repeat the time. Both are what FR-005 and T029 ask for (announce, and show under the table); changing that is a spec decision for the owner.
 - [ ] T044 Walk through `specs/015-service-status/quickstart.md` with the app running locally (database migrated). Record each check as passed, failed or not done, with the reason.
 - [ ] T045 Capture screenshots for the Pull Request (constitution V): Service status with all available, with one unavailable, Recent errors with entries, and the page at 390 px. Keep them outside the repository.
 - [ ] T046 Prepare the Pull Request description: a link to the spec, a summary, the tests and checks (T041, T044), **the migration `AddServiceErrors`**, the screenshots (T045) and the AI review record (T043). The user opens and merges it.
