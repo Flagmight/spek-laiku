@@ -19,7 +19,12 @@ Manual checks that prove the feature works end to end. The automated tests are l
   - a second Registered User;
   - an Administrator.
 - **Map data**: for creating the test plan only, set `$env:MapData__MainServer = "http://127.0.0.1:12345/"` with the local copy running. The alternatives themselves never need map data.
-- **A plan with a problem**: save a plan with an outdoor activity whose weather limits are tight. For example, Kayaking with "Max wind" set to 0 under Advanced settings, as the 012 walkthrough did, makes every hour fail. Also save a plan where only some hours fail: set the wind limit just above the calmest hours shown on step 3.
+- **A plan with a problem**: a plan has no problems right after it is saved, because the schedule only uses hours that fit its limits; problems appear when the forecast changes. To test now, save a plan with an outdoor activity on future dates, then tighten that activity's saved limit in the local database (the T043 walkthrough did this):
+
+  - **Some hours fail**: a limit between the values of the scheduled hours, for example `maxRainMmPerHour` 0.5 when one hour has 1.1 mm/h.
+  - **Every hour fails**: for example `minTemperatureC` 10 on a cold day, in a copy of the plan.
+
+  The limits are in the plan's `Snapshot` column, under `activities`, for example `update "SavedPlans" set "Snapshot" = jsonb_set("Snapshot", '{activities,0,maxRainMmPerHour}', '0.5') where "Id" = '<plan id>';`.
 
 ## Automated checks
 

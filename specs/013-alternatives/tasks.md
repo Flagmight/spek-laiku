@@ -482,13 +482,38 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
       8. **Duplicate keys** (nit): the same activity twice under "Could not be scheduled" gave a React key clash. It is now keyed by position. Test: no "same key" warning; it fails with the old code.
     - **Not applied**: none.
     - **T040 again**: all passing. Backend: build with 0 warnings, **905 unit** and **607 integration** (+5) tests, format clean. Frontend: lint and `format:check` clean, **109 files and 1665 tests** (+8), build clean. The largest files are `usePlanAlternativesStore.ts` (200 lines), `PlanDetailsPage.tsx` (187) and `PlanScheduleChangeService.cs` (186).
-- [ ] T043 Walk through `specs/013-alternatives/quickstart.md` with the app running locally (migration applied). Record each check as passed, failed or not done, with the reason. In check 2, note how long Accept takes from the click to "✓ Success: Changes applied." (spec SC-002, under 5 seconds; analysis C2).
+- [x] T043 Walk through `specs/013-alternatives/quickstart.md` with the app running locally (migration applied). Record each check as passed, failed or not done, with the reason. In check 2, note how long Accept takes from the click to "✓ Success: Changes applied." (spec SC-002, under 5 seconds; analysis C2).
+  - Result (2026-12-01): passed. The API parts were run with curl, and the page parts by the user, who reported that all of them work.
+    - **Setup**:
+      - `dotnet ef database update` applied `20261201131323_AddSavedPlanVersion`; `SavedPlans` has no new column.
+      - The API ran with the local map data copy.
+      - As `walkthrough-b@example.com`, the plan "Alternatives test" (Kaunas, 3–4 Dec: Cycling 09:00–16:00, Museum 06:00–22:00 on 4 Dec) was generated and saved through the API, and duplicated as "No alternative test".
+      - A saved plan never has problems right after saving, because generation picks hours that fit. So the limits were tightened in the local database: Cycling's rain limit to 0.5 mm/h in "Alternatives test" (10:00 has 1.1 mm/h), and its minimum temperature to 10 °C in the copy (every hour fails).
+      - `walkthrough-c@example.com` was registered as the second Registered User.
+    - **1. Alternatives shown**: passed (API and page).
+      - The check gives the rain problem at 10:00 and three alternatives on 3 Dec: 11:00–13:00 (0.5 mm/h), 12:00–14:00 and 13:00–15:00 (0 mm/h). That is the same date, nearest to 09:00 first; 09:00 fails and earlier hours are before sunrise.
+      - The copy gives no alternative.
+    - **2. Accept**: passed (page). The entry moved and was saved with a microsecond saved time (`19:19:07.237312`), as the code review fix intends. The user reported under 5 seconds from the click to "✓ Success: Changes applied." (SC-002).
+    - **3. Plan changed in a second tab**: passed (page).
+    - **4. Reject, keep, remove**: passed (page). In the copy Museum is on another date, so there was no trip to update.
+    - **5. Weather service down**: passed (API), with `HTTPS_PROXY=http://127.0.0.1:9` and `NO_PROXY=geocoding-api.open-meteo.com`.
+      - The check and a move answer 503 `"service": "forecast"`, and the plan's version and saved time are unchanged.
+      - A remove answers 200 and lists Cycling as `removed`.
+      - Both failures are in the recent service errors without user data.
+      - The page message was not walked: the automated tests cover it.
+    - **6. Access**: passed (API).
+      - Move and remove give 401 with an empty body for a visitor, and 403 with no plan data for `walkthrough-c` and the Administrator.
+      - A slot that breaks the limit (09:00) gives 409 `noLongerFits`, and an old version gives 409 `planChanged`.
+      - The plan was unchanged after each refusal.
+    - **7. Keyboard and phone**: passed (page).
+    - **Left in the local database**: the account `walkthrough-c@example.com`, the plans "Alternatives test" (Cycling removed in check 5) and "No alternative test", and two more ServiceErrors rows.
 - [ ] T044 Capture screenshots for the Pull Request (constitution V), and keep them outside the repository:
   - an entry with alternatives;
   - after Accept;
   - "No alternative found…" with Keep and Remove;
   - the page at 390 px.
-- [ ] T045 Prepare the Pull Request description: a link to the spec, a summary, the tests and checks (T040, T043), **the migration `AddSavedPlanVersion`**, the screenshots (T044) and the AI review record (T042). The user opens and merges it.
+- [x] T045 Prepare the Pull Request description: a link to the spec, a summary, the tests and checks (T040, T043), **the migration `AddSavedPlanVersion`**, the screenshots (T044) and the AI review record (T042). The user opens and merges it.
+  - Result (2026-12-01): prepared and given to the user in the session, with a place for the T044 screenshots. It also covers the quickstart correction: a plan has no problems right after saving, so the walkthrough tightened the saved limits in the local database, and the quickstart now says how.
 
 **Checkpoint**: Ready for the Pull Request on request.
 
