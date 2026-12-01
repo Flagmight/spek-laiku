@@ -32,11 +32,22 @@ describe("loginDestination", () => {
     expect(loginDestination(administrator, "/plans")).toBe("/plans")
   })
 
-  it.each([registeredUser, administrator])(
-    "opens the home page for an Active $role without a safe returnTo",
-    (user) => {
-      expect(loginDestination(user, null)).toBe("/")
-      expect(loginDestination(user, "//evil.example")).toBe("/")
-    },
-  )
+  it("opens the home page for an Active Registered User without a safe returnTo", () => {
+    expect(loginDestination(registeredUser, null)).toBe("/")
+    expect(loginDestination(registeredUser, "//evil.example")).toBe("/")
+  })
+
+  // Feature 015 spec FR-015, User Story 4.
+  it("opens Service status for an Active Administrator without a safe returnTo", () => {
+    expect(loginDestination(administrator, null)).toBe("/admin/status")
+    expect(loginDestination(administrator, "//evil.example")).toBe(
+      "/admin/status",
+    )
+  })
+
+  it("sends a Suspended Administrator to the Account Suspended page", () => {
+    expect(
+      loginDestination({ ...administrator, accountStatus: "Suspended" }, null),
+    ).toBe("/account-suspended")
+  })
 })
