@@ -69,12 +69,16 @@ export function ScheduledDaySection({
                   </ul>
                 </div>
               )}
-              {check && !check.past && check.problems.length > 0 && (
-                <EntryAlternatives
-                  activityName={activity.activityName}
-                  alternatives={check.alternatives}
-                />
-              )}
+              {entryCheck &&
+                check &&
+                !check.past &&
+                check.problems.length > 0 && (
+                  <EntryAlternatives
+                    entryIndex={entryCheck.index}
+                    activityName={activity.activityName}
+                    alternatives={check.alternatives}
+                  />
+                )}
             </li>
           )
         })}

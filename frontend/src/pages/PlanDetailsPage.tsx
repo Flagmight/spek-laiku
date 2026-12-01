@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { PlanDetailsActions } from "../components/planDetailsActions"
 import { SavedPlanView } from "../components/savedPlanView"
 import { discardPlanInProgress } from "../helpers/discardPlanInProgress"
+import { scheduledEntryId } from "../helpers/planProblemText"
 import { usePageTitle } from "../hooks/usePageTitle"
 import {
   planDuplicatedMessage,
@@ -12,6 +13,7 @@ import {
   planRenamedMessage,
   useRenamePlanStore,
 } from "../stores/useRenamePlanStore"
+import { usePlanAlternativesStore } from "../stores/usePlanAlternativesStore"
 import { usePlanCheckStore } from "../stores/usePlanCheckStore"
 import { useSavedPlanStore } from "../stores/useSavedPlanStore"
 import type { SavedPlanStatus } from "../stores/useSavedPlanStore"
@@ -41,6 +43,8 @@ export function PlanDetailsPage() {
   const plan = useSavedPlanStore((state) => state.plan)
   const renameStatus = useRenamePlanStore((state) => state.status)
   const checkResult = usePlanCheckStore((state) => state.result)
+  const checkStatus = usePlanCheckStore((state) => state.status)
+  const focusTarget = usePlanAlternativesStore((state) => state.focusTarget)
   // The saved time of the newer version the plan was last loaded again for (research 12). Each newer version is
   // loaded once, so a second replacement in another tab is shown too, and versions that keep differing cannot
   // loop.
@@ -63,6 +67,24 @@ export function PlanDetailsPage() {
     }
   }, [plan, checkResult, planId])
 
+  // After a change with an alternative, focus moves to the moved entry once the plan has been checked again, so
+  // the entry carries its id (feature 013 spec FR-019).
+  useEffect(() => {
+    if (!focusTarget || !plan || checkStatus === "checking") {
+      return
+    }
+
+    const index = plan.scheduled.findIndex(
+      (entry) =>
+        entry.date === focusTarget.date &&
+        entry.startTime === focusTarget.startTime,
+    )
+    if (index >= 0) {
+      document.getElementById(scheduledEntryId(index))?.focus()
+    }
+    usePlanAlternativesStore.getState().clearFocusTarget()
+  }, [focusTarget, plan, checkStatus])
+
   useEffect(() => {
     const store = useSavedPlanStore.getState()
     reloadedForNewerPlan.current = null
@@ -84,6 +106,7 @@ export function PlanDetailsPage() {
     return () => {
       store.reset()
       usePlanCheckStore.getState().reset()
+      usePlanAlternativesStore.getState().reset()
       usePlanActionsStore.getState().reset()
     }
   }, [planId]) // eslint-disable-line react-hooks/exhaustive-deps

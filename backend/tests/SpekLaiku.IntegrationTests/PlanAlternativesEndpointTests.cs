@@ -130,6 +130,86 @@ public sealed class PlanAlternativesEndpointTests : IDisposable
         Assert.Equal(callsBefore, factory.Forecast.Calls);
     }
 
+    // --- Accept (User Story 2) ---
+
+    [Fact]
+    public async Task Move_SavesTheNewTimeWithTheLatestWeather_AndLeavesTheOtherEntriesAsSaved()
+    {
+        var (client, location, id) = await KayakingAndPicnicPlanAsync();
+        Script(location, Windy(SavedPlanSeed.CalmForecast(), PlanDate, 10, 11));
+        var version = await SavedPlanSeed.VersionAsync(client, id);
+
+        var (status, body) = await SavedPlanSeed.MoveAsync(client, id, 0, version, "2026-11-13", "10:00");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(ScheduleScenario.Now, body.GetProperty("savedAt").GetDateTimeOffset());
+        var scheduled = body.GetProperty("scheduled").EnumerateArray().ToList();
+        Assert.Equal(
+            ["Picnic 2026-11-12 13:00-15:00", "Kayaking 2026-11-13 10:00-12:00"],
+            scheduled.Select(EntryText));
+        Assert.Equal(5.0m, scheduled[1].GetProperty("weather").GetProperty("windMs").GetDecimal());
+        // Picnic keeps the weather it was saved with, not the latest forecast.
+        Assert.Equal(1.0m, scheduled[0].GetProperty("weather").GetProperty("windMs").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, scheduled[0].GetProperty("travel").ValueKind);
+    }
+
+    [Fact]
+    public async Task Move_LeavesNoProblemForTheMovedActivity_AndChangesTheVersion()
+    {
+        var (client, location, id) = await KayakingAndPicnicPlanAsync();
+        Script(location, Windy(SavedPlanSeed.CalmForecast(), PlanDate, 10, 11));
+        var version = await SavedPlanSeed.VersionAsync(client, id);
+
+        var (status, _) = await SavedPlanSeed.MoveAsync(client, id, 0, version, "2026-11-12", "08:00");
+        var (_, check) = await SavedPlanSeed.CheckAsync(client, id);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.NotEqual(version, check.GetProperty("version").GetUInt32());
+        Assert.All(
+            check.GetProperty("entries").EnumerateArray(),
+            entry => Assert.Empty(entry.GetProperty("problems").EnumerateArray()));
+    }
+
+    [Fact]
+    public async Task Move_AcceptsAValidSlotThatWasNotAmongTheFirstThree()
+    {
+        // The first three are 12 Nov 08:00, 13 Nov 08:00 and 13 Nov 09:00; 13 Nov 13:00 fits too.
+        var (client, location, id) = await KayakingAndPicnicPlanAsync();
+        Script(location, Windy(SavedPlanSeed.CalmForecast(), PlanDate, 10, 11));
+        var (_, check) = await SavedPlanSeed.CheckAsync(client, id);
+        Assert.DoesNotContain(
+            "2026-11-13 13:00-15:00",
+            Entry(check, 0).GetProperty("alternatives").EnumerateArray().Select(Slot));
+
+        var (status, _) = await SavedPlanSeed.MoveAsync(
+            client, id, 0, check.GetProperty("version").GetUInt32(), "2026-11-13", "13:00");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+    }
+
+    // Kayaking 10:00 to 12:00 and Picnic 13:00 to 15:00 on 12 Nov, both needing daylight; dates 12 and 13 Nov.
+    private async Task<(HttpClient Client, PlaceLocation Location, Guid Id)> KayakingAndPicnicPlanAsync()
+    {
+        var picnic = SavedPlanSeed.Outdoor("Picnic", MuseumId, maxWind: 20);
+        var (user, client) = await factory.CreateSignedInUserAsync();
+        var location = SavedPlanSeed.NewLocation();
+        var id = await seed.InsertAsync(
+            user.Id,
+            location,
+            [PlanDate, NextDate],
+            [Kayaking, picnic],
+            [
+                SavedPlanSeed.Entry(0, Kayaking, PlanDate, new TimeOnly(10, 0), new TimeOnly(12, 0)),
+                SavedPlanSeed.Entry(
+                    1, picnic, PlanDate, new TimeOnly(13, 0), new TimeOnly(15, 0), travel: new TravelLeg("Kayaking place", 0m, false))
+            ]);
+        return (client, location, id);
+    }
+
+    private static string EntryText(JsonElement entry) =>
+        $"{entry.GetProperty("activityName").GetString()} {entry.GetProperty("date").GetString()} " +
+        $"{entry.GetProperty("startTime").GetString()}-{entry.GetProperty("endTime").GetString()}";
+
     // A plan with Kayaking (wind up to 8 m/s, daylight) 10:00 to 12:00 on 12 Nov; its dates are 12 and 13 Nov.
     private async Task<(HttpClient Client, PlaceLocation Location, Guid Id)> KayakingPlanAsync()
     {

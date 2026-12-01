@@ -18,6 +18,7 @@ import { useLocationSearchStore } from "../stores/useLocationSearchStore"
 import { useLogoutStore } from "../stores/useLogoutStore"
 import { usePlanActionsStore } from "../stores/usePlanActionsStore"
 import { usePlanActivitiesCheckStore } from "../stores/usePlanActivitiesCheckStore"
+import { usePlanAlternativesStore } from "../stores/usePlanAlternativesStore"
 import {
   initialPlanEditState,
   usePlanEditStore,
@@ -64,6 +65,7 @@ afterEach(() => {
   useSavedPlansStore.getState().reset()
   useSavedPlanStore.getState().reset()
   usePlanCheckStore.getState().reset()
+  usePlanAlternativesStore.getState().reset()
   usePlanActionsStore.getState().reset()
   usePlanEditStore.setState(initialPlanEditState)
   useRenamePlanStore.getState().reset()

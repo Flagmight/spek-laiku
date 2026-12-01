@@ -224,10 +224,10 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Backend for User Story 2
 
-- [ ] T020 [US2] Create the request and result types:
+- [x] T020 [US2] Create the request and result types:
   - **`backend/src/SpekLaiku.Api/DTOs/Requests/MovePlanEntryRequest.cs`**: `(uint? Version, DateOnly? Date, TimeOnly? StartTime)`, all required (`[Required]`), so a missing one is a 400 with `errors.version`, `errors.date` or `errors.startTime`.
   - **`backend/src/SpekLaiku.Api/Services/PlanScheduleChangeResult.cs`**: outcomes `Changed(SavedPlan)`, `NotFound`, `Forbidden`, `PlanChanged`, `NoLongerFits` and `InvalidIndex`, in the style of `SavedPlanChange`.
-- [ ] T021 [US2] Create `backend/src/SpekLaiku.Api/Services/PlanScheduleChangeService.cs` with `MoveAsync(string ownerId, Guid id, int entryIndex, uint version, DateOnly date, TimeOnly start, CancellationToken)`, following the order in contract "Server checks":
+- [x] T021 [US2] Create `backend/src/SpekLaiku.Api/Services/PlanScheduleChangeService.cs` with `MoveAsync(string ownerId, Guid id, int entryIndex, uint version, DateOnly date, TimeOnly start, CancellationToken)`, following the order in contract "Server checks":
   1. **Owner**: `SavedPlanOwnership.FindOwnedAsync` (tracked). A refusal becomes `NotFound` or `Forbidden`.
   2. **Version**: `plan.Version != version` → `PlanChanged`.
   3. **Index**: out of range → `InvalidIndex`.
@@ -237,7 +237,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   7. **Save**: apply `PlanScheduleChanges.Move` with `ScheduledWeather.At` at the new start and set `SavedAtUtc` from `TimeProvider`. `LocationName` and `Dates` are unchanged. Catch `DbUpdateConcurrencyException` → `PlanChanged`.
 
   Register it as scoped in `Program.cs`. Keep the class under 200 lines.
-- [ ] T022 [US2] Create `backend/src/SpekLaiku.Api/Controllers/PlanScheduleChangesController.cs`:
+- [x] T022 [US2] Create `backend/src/SpekLaiku.Api/Controllers/PlanScheduleChangesController.cs`:
   - **Route and access**: `[Route("api/plans/{id:guid}/schedule/{entryIndex:int:min(0)}")]`, the `ActiveRegisteredUser` policy, `[EnableRateLimiting(RateLimitPolicies.PlanSetup)]`.
   - **Action `POST move`**: calls `MoveAsync` and maps the result:
     - `Changed` → 200 `SavedPlanResponse`;
@@ -246,7 +246,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - `PlanChanged` and `NoLongerFits` → 409 problem with the `code` extension and the contract's `detail` texts;
     - `InvalidIndex` → 400 validation problem with `errors.entryIndex`.
   - **Attributes**: the `ProducesResponseType` attributes, as `PlansController` has them.
-- [ ] T023 [US2] Add the backend integration tests:
+- [x] T023 [US2] Add the backend integration tests:
   - **`PlanAlternativesEndpointTests.cs`**, move part:
     - a move saves the new date, time, end, weather and trips;
     - `savedAt` is now and the plan is listed first;
@@ -265,14 +265,14 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Frontend for User Story 2
 
-- [ ] T024 [P] [US2] Create `frontend/src/api/planScheduleChangesApi.ts` with `movePlanEntry(planId, entryIndex, { version, date, startTime }, signal)`, returning an answer union:
+- [x] T024 [P] [US2] Create `frontend/src/api/planScheduleChangesApi.ts` with `movePlanEntry(planId, entryIndex, { version, date, startTime }, signal)`, returning an answer union:
   - `changed` (the plan);
   - `planChanged`, `noLongerFits`;
   - `weatherUnavailable`, `tooManyRequests`;
   - `notFound`, `unauthorized`, `forbidden`, `serverError`.
 
   Read the 409 `code`. Follow `planCheckApi.ts`. Add `tests/planScheduleChangesApi.test.ts`.
-- [ ] T025 [US2] Create `frontend/src/stores/usePlanAlternativesStore.ts` (data-model "usePlanAlternativesStore"):
+- [x] T025 [US2] Create `frontend/src/stores/usePlanAlternativesStore.ts` (data-model "usePlanAlternativesStore"):
   - **State**: `status`, `lastRequest`, `rejected` and `focusTarget`, with `move(planId, entryIndex, alternative, activityName)`, `retry()` and `reset()`.
   - **One change at a time**: a second change while `applying` does nothing.
   - **On `changed`**: put the plan into `useSavedPlanStore` (add a setter there if none exists), set `focusTarget` to the new date and start, set `status: "applied"`, and call `usePlanCheckStore.getState().check(planId)`.
@@ -281,7 +281,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **On 401 and 403**: refresh the current user, as `usePlanCheckStore` does.
   - **Rejections**: `rejected` is cleared whenever a new check starts. Subscribe in the store, or clear it from the page when the check status turns to `checking`; choose the simplest and comment it.
   - **Reset**: reset it in `tests/setup.ts`.
-- [ ] T026 [US2] Wire Accept and the messages:
+- [x] T026 [US2] Wire Accept and the messages:
   - **`entryAlternatives.tsx`**: an **Accept** button per row, named by `acceptName`, marked `aria-disabled` while applying (not `disabled`, so focus stays). It calls `move`.
   - **`planCheckSection.tsx`**: show the change outcome:
     - "Applying changes…" in the status region;
@@ -295,7 +295,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - Reset the store on unmount.
     - After the plan has reloaded and the check finished, move focus to the entry matching `focusTarget`, using `scheduledEntryId`, then clear it.
   - **Size**: keep each file under about 200 lines. If `planCheckSection.tsx` grows past it, move the change messages to a `changeOutcome.tsx` component.
-- [ ] T027 [US2] Add the frontend tests:
+- [x] T027 [US2] Add the frontend tests:
   - **`usePlanAlternativesStore.test.ts`**:
     - applying, then applied, with the plan replaced and a new check;
     - `planChanged` reloads and checks again; `noLongerFits` checks again;
@@ -307,7 +307,16 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - the entry is at its new time and focused;
     - the new check is requested;
     - each conflict and error message, with Retry where the contract has one.
-- [ ] T028 [US2] Run the full checks. All must pass. Record the counts here.
+- [x] T028 [US2] Run the full checks. All must pass. Record the counts here.
+  - Result (2026-12-01): all passing.
+    - **Backend**: build with 0 warnings, **905 unit** and **584 integration** (+18) tests, format clean.
+    - **Frontend**: lint (no warnings) and `format:check` clean, **109 files and 1637 tests** (+28), build clean.
+    - **Notes**:
+      - **Start time**: `MovePlanEntryRequest.StartTime` is a string parsed as `HH:mm` in the service, because no request carried a `TimeOnly` yet. A missing field gets its own message under `errors.version`, `errors.date` or `errors.startTime`. The owner is checked before these fields, so another user's plan answers 403 even with a broken body; malformed JSON is refused by model binding with 400.
+      - **Saved time**: comes from `ForecastPeriod` (the clock every planning rule uses), so the service needs no separate `TimeProvider`.
+      - **Shared bodies**: the 404 and 409 bodies are shared in `Errors/SavedPlanProblems.cs`; `PlansController` uses the same 404.
+      - **One status line**: the change status ("Applying changes…", "✓ Success: Changes applied.") is announced in the "Plan check" region's existing status line, before the check's own message, so the region keeps a single status line. The refusals and errors are in `changeOutcome.tsx`; the texts are in `helpers/alternativeText.ts`.
+      - **Rejections**: are cleared by a subscription to `usePlanCheckStore` whenever a check starts.
 
 **Checkpoint**: A user can fix a problem with one Accept. Stop for review.
 

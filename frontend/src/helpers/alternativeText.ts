@@ -1,3 +1,4 @@
+import type { PlanAlternativesStatus } from "../stores/usePlanAlternativesStore"
 import type { PlanAlternative } from "../types/planCheck"
 import { formatPlanDateShort } from "./formatPlanDate"
 
@@ -37,4 +38,21 @@ function buttonTimeText(alternative: PlanAlternative): string {
 
 function slotText(alternative: PlanAlternative): string {
   return `${alternative.startTime}–${alternative.endTime}`
+}
+
+export const applyingText = "Applying changes…"
+export const appliedText = "✓ Success: Changes applied."
+export const noLongerFitsText =
+  "This alternative no longer fits the forecast. Choose another."
+export const planChangedText =
+  "This plan was changed since it was checked. It is checked again now."
+
+// The status of the last change, which the "Plan check" region announces before its own message, so the region
+// keeps one status line: "✓ Success: Changes applied." then "Checking your plan…" (feature 013 spec FR-014, FR-015).
+export function changeStatusText(status: PlanAlternativesStatus): string {
+  if (status === "applying") {
+    return applyingText
+  }
+
+  return status === "applied" ? appliedText : ""
 }
