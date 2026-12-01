@@ -428,7 +428,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T038 [P] Update the documentation:
+- [x] T038 [P] Update the documentation:
   - **`README.md`**:
     - in the saved plans and plan check section, describe the alternatives (new times only, up to 3, Accept saves at once, Reject, Keep and Remove from schedule, "Removed from the schedule");
     - in "Run the application", add "Feature 013 adds `AddSavedPlanVersion`, which records the plan's row version (no new column)." to the migration list (adjust if T004 found otherwise).
@@ -438,9 +438,20 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **`docs/architecture.md`**: the 013 row (new times only, owner only, the version).
 
   Record the result here.
-- [ ] T039 Confirm the spec and plan match what was built. If anything changed during implementation, update `spec.md` or `research.md` (constitution VI) and record it here.
-- [ ] T040 Run the full checks one at a time in the foreground, and record the counts against T002.
-- [ ] T041 Review `git diff main` (with uncommitted work included) and record the result here:
+  - Result (2026-12-01): done.
+    - **README**: an **Alternatives** item under **Plan check** in "Saved plans" (new times only, up to 3, Accept saves at once, Reject, Keep, Remove from schedule, "Removed from the schedule", the empty plan). `AddSavedPlanVersion` is in both migration lists, with no new column as T004 found. The 013 quickstart is in the release checks.
+    - **`docs/ux-design.md`**:
+      - section 6 has the states: alternatives shown, no alternative or no other alternative, applying, no longer fits, plan changed, removed, success and server error;
+      - section 8 has the Plan Problems and Alternatives row;
+      - also updated so the document stays true: the screen inventory (section 1) and the "fix a plan" journey (section 2) no longer promise replacement activities, and the accessibility table (section 9) describes the labelled group and button names instead of radio groups.
+    - **`docs/architecture.md`**: the 013 row (owner only, new times only, saved at once, the `xmin` version).
+- [x] T039 Confirm the spec and plan match what was built. If anything changed during implementation, update `spec.md` or `research.md` (constitution VI) and record it here.
+  - Result (2026-12-01): the spec and the contract match what was built; no spec change. The changes recorded in the phase notes are now in `research.md` section 11, and the files added during implementation are in the `plan.md` "Source Code" tree. None of them changes behaviour, the contract or the data model.
+- [x] T040 Run the full checks one at a time in the foreground, and record the counts against T002.
+  - Result (2026-12-01): all passing.
+    - **Backend**: build with 0 warnings; **905 unit** (+27 over T002) and **602 integration** (+41) tests; format clean.
+    - **Frontend**: lint and `format:check` clean; **109 files** (+4) and **1657 tests** (+58); build clean.
+- [x] T041 Review `git diff main` (with uncommitted work included) and record the result here:
   - **Files**: only the files of plan.md "Source Code", plus docs and specs.
   - **Migration**: one, `AddSavedPlanVersion`; no change to earlier migrations.
   - **Packages**: none added.
@@ -448,7 +459,29 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **Sizes**: each C# class under 200 lines; each React file under about 200.
   - **Privacy**: no new log call passes a position, plan data or user id.
   - **Tests**: no existing test weakened.
-- [ ] T042 Run `/code-review` and `/security-review` (this feature changes stored plans through new endpoints). Record the tools, the important findings, the changes made, and the findings not applied with reasons. Apply the accepted fixes, each with a test where it changes behaviour, then run T040 again.
+  - Result (2026-12-01): passed.
+    - **Files**: the plan.md "Source Code" files (with the additions of research section 11), 29 test files, the README, `docs/` and `specs/013-alternatives/`.
+    - **Migration**: only `20261201131323_AddSavedPlanVersion` (+ Designer) and the model snapshot; no earlier migration changed.
+    - **Packages**: no `.csproj` or `package.json` change.
+    - **Leftovers**: no `console.log`, `.only(`, `TODO`, `debugger` or commented-out code in the added lines.
+    - **Sizes**: every changed C# file is under 180 lines; the largest React files are `usePlanAlternativesStore.ts` (190) and `PlanDetailsPage.tsx` (181).
+    - **Privacy**: no log call added.
+    - **Tests**: the only removed assertions are four key or name lists, each replaced by a stricter one that adds `version`, `alternatives` or the unscheduled reasons.
+    - **After T042**: the key lists of the plan answers and summaries gain `version`, and the list test counts 6 fields instead of 5; `TheCopy_HasTheOriginalsContentExceptItsIdNameAndVersion` (renamed) also leaves out `version`, which differs between a plan and its copy. No assertion was dropped.
+- [x] T042 Run `/code-review` and `/security-review` (this feature changes stored plans through new endpoints). Record the tools, the important findings, the changes made, and the findings not applied with reasons. Apply the accepted fixes, each with a test where it changes behaviour, then run T040 again.
+  - Result (2026-12-01): both run on the whole branch against `main`.
+    - **`/security-review`**: no findings. It checked the owner check order, the version check, the entry index bounds, the request's date and time, injection, the response bodies, logs and the page. Its two non-security notes were the same as code review findings 2 and 3.
+    - **`/code-review`**: 8 findings, all confirmed in the code and all applied. The user chose the option for findings 2, 4 and 6.
+      1. **Saved time precision** (important): the move or remove answer had the saved time in 100 ns ticks, but PostgreSQL keeps microseconds, so the next check looked like a newer plan. The page loaded and checked twice and lost the focus. Fixed by cutting the saved time to whole microseconds. Test: `Move_AnswersWithTheSavedTimeAndVersionTheNextCheckReads`, with a clock at 100 ns.
+      2. **Rename, Save changes and Delete during a change** (important): the version now guards every update and delete, so these feature 011 actions answered 404 after a clash. New `Services/SavedPlanSaving.cs` reloads and applies the change again, up to 3 times, so the last change wins as before; only a deleted plan answers 404. Tests: `SavedPlanSavingTests` (changed in between, deleted with a change in between, deleted in between).
+      3. **A quote in an activity name** (important): Reject found the next button with a CSS selector built from the name, which throws for `"`. It now compares the label as text. Test: Reject with `Kids "Fun" Park`; it fails with the old code.
+      4. **Rename on the plan page** (important): the next Accept was refused as `planChanged`. The plan answers and summaries now carry `version`, and the page's check takes the renamed version while the saved time is still the checked one. Tests: `TheVersionARenameAnswers_AllowsTheNextMove`, the `usePlanCheckStore renamed` tests and the rename store test.
+      5. **Old outcome stays shown** (nit): "✓ Success: Changes applied." came before every later check message. Recalculate now clears the last change's outcome. Test: Accept, then Recalculate.
+      6. **Removing a started activity** (nit): it showed the move message. It now answers 409 `started` with "This activity has already started. It cannot be removed." (spec FR-013, contract and ux-design section 6 updated). Tests: `Remove_OfAnEntryThatHasStarted_IsRefused` and the page test.
+      7. **Focus after a failed check** (nit): focus was lost after an Accept whose check failed. It now goes to the "Plan check" heading. Test added.
+      8. **Duplicate keys** (nit): the same activity twice under "Could not be scheduled" gave a React key clash. It is now keyed by position. Test: no "same key" warning; it fails with the old code.
+    - **Not applied**: none.
+    - **T040 again**: all passing. Backend: build with 0 warnings, **905 unit** and **607 integration** (+5) tests, format clean. Frontend: lint and `format:check` clean, **109 files and 1665 tests** (+8), build clean. The largest files are `usePlanAlternativesStore.ts` (200 lines), `PlanDetailsPage.tsx` (187) and `PlanScheduleChangeService.cs` (186).
 - [ ] T043 Walk through `specs/013-alternatives/quickstart.md` with the app running locally (migration applied). Record each check as passed, failed or not done, with the reason. In check 2, note how long Accept takes from the click to "✓ Success: Changes applied." (spec SC-002, under 5 seconds; analysis C2).
 - [ ] T044 Capture screenshots for the Pull Request (constitution V), and keep them outside the repository:
   - an entry with alternatives;

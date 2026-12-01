@@ -157,15 +157,18 @@ specs/013-alternatives/
 ```text
 backend/src/SpekLaiku.Api/
 ├── Controllers/
-│   └── PlanScheduleChangesController.cs      # new: move, remove
+│   ├── PlanScheduleChangesController.cs      # new: move, remove
+│   └── PlansController.cs                    # shared 404 body (research 11)
 ├── DTOs/Requests/
 │   ├── MovePlanEntryRequest.cs               # new
 │   └── RemovePlanEntryRequest.cs             # new
 ├── DTOs/Responses/
 │   ├── PlanAlternativeResponse.cs            # new
+│   ├── SavedPlanResponse.cs, SavedPlanSummaryResponse.cs # + Version (research 11)
 │   ├── PlanCheckResponse.cs                  # + Version
 │   └── PlanCheckEntryResponse.cs             # + Alternatives
 ├── Entities/SavedPlan.cs                     # + Version
+├── Errors/SavedPlanProblems.cs               # new: shared 404 and 409 bodies (research 11)
 ├── Data/SavedPlanConfiguration.cs            # Version.IsRowVersion()
 ├── Mapping/
 │   ├── PlanCheckMappingProfile.cs            # version, alternatives
@@ -180,6 +183,11 @@ backend/src/SpekLaiku.Api/
     ├── PlanScheduleChangeResult.cs           # new outcome record
     ├── PlanCheck.cs, PlanCheckEntry.cs       # + Version, + Alternatives
     ├── PlanCheckService.cs                   # adds the alternatives and version
+    ├── PlanCheckDays.cs                      # new: every plan date's day (research 11)
+    ├── PlanCheckRules.cs                     # ActivityOf internal (research 11)
+    ├── SavedPlanSaving.cs                    # new: Rename, Save changes, Delete after a version clash (research 11)
+    ├── SavedPlanEditService.cs, SavedPlanChangeService.cs # use SavedPlanSaving
+    ├── SavedPlanSummary.cs, SavedPlanService.cs # + Version in the list
     ├── TravelDistanceRules.cs                # + Remeasure
     └── UnscheduledReason.cs                  # + Removed
 
@@ -192,11 +200,20 @@ frontend/src/
 ├── components/
 │   ├── entryAlternatives.tsx                 # new
 │   ├── scheduledDaySection.tsx               # renders entryAlternatives
-│   └── planCheckSection.tsx                  # change outcome messages
+│   ├── planCheckSection.tsx                  # change status, "empty"
+│   ├── changeOutcome.tsx                     # new: refusal and error messages (research 11)
+│   ├── planDetailsActions.tsx                # no Recalculate for "empty"
+│   ├── savedPlanView.tsx                     # "empty"
+│   └── scheduleView.tsx                      # focusable unscheduled heading
 ├── helpers/scheduleText.ts                   # "Removed from the schedule"
 ├── helpers/alternativeText.ts                # new: date-time and button names
+├── helpers/planProblemText.ts                # "No activities are scheduled. Nothing to check."
+├── stores/usePlanCheckStore.ts               # "empty"
+├── stores/useSavedPlanStore.ts               # replace: shows the changed plan
+├── stores/useRenamePlanStore.ts              # hands the renamed version to the check
 ├── pages/PlanDetailsPage.tsx                 # reset the store; focus after a change
 ├── types/planCheck.ts, types/planSchedule.ts # version, alternatives, "removed"
+├── types/savedPlan.ts                        # + version
 └── styles.css                                # alternatives table and cards
 ```
 

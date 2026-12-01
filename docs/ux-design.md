@@ -35,7 +35,7 @@ must be explicitly justified.
 | Activity Selection | Pick activities from categories, set duration and weather limits (temperature, rain, wind, daylight), remove activities. | Visitor, Registered User |
 | Places and Forecast | Shows the places found for the chosen activities (name and location) and the hourly forecast with suitable and unsuitable hours. Lets the user remove or change an activity when no place is found, then generate the schedule. | Visitor, Registered User |
 | Schedule Overview | The generated plan in chronological order: start, end, activity, location, weather and travel distance. Includes the "Recalculate" action. | Visitor (session only), Registered User |
-| Plan Problems and Alternatives | Lists conflicts with the current plan (bad weather, overlap, too far) and suggests replacement activities or times. | Visitor, Registered User |
+| Plan Problems and Alternatives | Lists conflicts with the current plan (bad weather, overlap, too far) and suggests new times for the activity, or keeping or removing it (feature 013). | Visitor, Registered User |
 | My Plans | Lists saved plans with open, duplicate and delete actions (feature 010 lists and opens; feature 011 adds duplicate and delete). | Registered User (own plans only) |
 | Plan Details / Edit | Views and edits one saved plan (feature 010 shows it as saved; feature 011 adds edit, rename, duplicate and delete; feature 012 adds the plan check and **Recalculate**). | Plan owner |
 | Shared Plan and Voting | Opens a plan via link or invitation, view-only or vote (optional extension). | Registered User (invited) |
@@ -125,12 +125,15 @@ Task appears in Task List.
       Saturday 10:00: wind 9 m/s exceeds your limit of 6 m/s" or "Travel
       to the second location is too far".
 
-  3.  For each problem the system suggests a new time or a replacement
-      activity that satisfies its own weather and schedule rules.
+  3.  For each activity with problems the system suggests up to 3 new
+      times that satisfy its own weather and schedule rules, or offers
+      to keep or remove it (feature 013; replacement activities are not
+      offered).
 
-  4.  The user accepts one suggestion and rejects another.
+  4.  The user rejects one suggestion and accepts another.
 
-  5.  Schedule Overview is updated and the user saves.
+  5.  Each accepted change is saved at once, and the plan is checked
+      again.
 
 - **Final state:** The saved plan has no unresolved conflicts, or the
   remaining conflicts are clearly marked. If the weather service is
@@ -422,10 +425,17 @@ area.
 |  | Empty | "✓ No problems found. Your plan fits the current forecast." |
 |  | Problems found | "<n> problem(s) in <m> of <k> scheduled activities." with one link per problem ("Kayaking, Sat 21 Nov 10:00–12:00: Wind up to 9 m/s at 11:00, more than your limit of 8 m/s."), and "✗ Problem" with the reasons on each affected schedule entry; started activities show "Already past. Not checked." (feature 012). |
 |  | Plan in the past | "This plan's dates have passed. It is not checked against the forecast." (feature 012). |
-|  | No alternative | "No alternative found for this activity. Keep it or remove it." |
+|  | Alternatives shown | Up to 3 new times in the entry of each activity with problems, below its "✗ Problem" reasons, in a group "Alternatives for <activity>": date and time ("Sat 21 Nov, 07:00–09:30"), weather at the start hour, **Accept** and **Reject** (feature 013). |
+|  | No alternative | "No alternative found for this activity. Keep it or remove it." with **Keep** and **Remove from schedule**; after every alternative is rejected, "No other alternative. Keep it or remove it." (feature 013). |
+|  | Applying | "Applying changes…" in the Plan check region; every change button is marked unavailable but keeps its focus (feature 013). |
+|  | Already started | "This activity has already started. It cannot be removed." when **Remove from schedule** is pressed after the activity started; the plan is checked again and the entry shows "Already past. Not checked." (feature 013). |
+|  | No longer fits | "This alternative no longer fits the forecast. Choose another." and the plan is checked again; nothing is saved (feature 013). |
+|  | Plan changed | "This plan was changed since it was checked. It is checked again now." when the plan was changed in another tab; the plan is shown as saved now and checked again (feature 013). |
+|  | Removed | The activity is listed under "Could not be scheduled" as "Removed from the schedule", and focus moves to that heading. A plan with nothing left scheduled shows "No activities are scheduled. Nothing to check." without **Recalculate** (feature 013). |
 |  | Service unavailable | "Error: The forecast could not be updated. Your saved plan is unchanged." |
 |  | Too many requests | "Error: Too many requests. Wait a minute and try again." with Retry (feature 012). |
-|  | Success | "✓ Success: Changes applied." |
+|  | Success | "✓ Success: Changes applied.", then the plan is checked again and focus moves to the moved entry (feature 013). |
+|  | Server error (changes) | "Error: Changes could not be applied. Try again." with Retry; the saved plan is unchanged (feature 013). |
 | My Plans | Loading | Placeholder rows with "Loading your plans…" |
 |  | Empty | "No saved plans yet." with a **New plan** button. |
 |  | Success | "Plan duplicated." / "Plan deleted." |
@@ -564,7 +574,7 @@ until it is unreadable.
 | Activity Selection | Categories on the left, activity settings on the right | Categories first, then the settings, all in one column. Each setting is on its own row. |
 | Places and Forecast | The Plan overview table (activities by dates), then each activity with its places as a list behind "Places (N)", and its forecast details and hours tables when opened | Each overview row becomes a card titled with the activity, each value as "Place: …" or "Sat 14 Nov: …"; each hour becomes a card. Buttons are full width, **Generate schedule** and **Back** stacked with an 8 px gap. Suitable and unsuitable still use ★ and ✗ with words. |
 | Schedule Overview | A heading per day, then a list with one entry per activity: time, activity, place, weather and "Travel: …" (features 008 and 009) | The same list; each entry wraps inside the screen width. A trip over the limit still uses ✗ with words. |
-| Plan Problems and Alternatives | Option table with details | Options as cards. Choosing one is a large tap target. |
+| Plan Problems and Alternatives | In each activity's schedule entry, a table of its alternatives with the columns "Date and time", "Weather" and "Actions" (**Accept**, **Reject**); buttons fit their text (feature 013) | Each alternative is a card titled with its date and time, the weather as "Weather: …", and **Accept**, **Reject**, **Keep** and **Remove from schedule** full width, at least 44 × 44 px. No horizontal scrolling at 320 px. |
 | My Plans | From 1024 px: a 60rem-wide page and a table with fixed columns that wraps only between words, Open, Duplicate and Delete as matching buttons on one line in the last column | Below 1024 px: plan name as card title, the buttons below it. Delete still asks for confirmation. |
 | Admin: Activity Categories | List on the left, edit form on the right | List first, form below. Editing a category scrolls to the form. |
 | Admin: Service Status / Users | Tables | Cards with labelled values and the status as a word ("✓ Available", "✗ Unavailable"). Service status: Services first, then Recent errors; **Check again** and **Retry** full width (feature 015). |
@@ -608,7 +618,7 @@ understood visually.
 | Every input has a visible label | Labels sit above the field, never only as placeholder text. Required fields end with \*, and the form explains "\* = required". |
 | Hints and errors are linked to their field | The hint and error text are connected to the input (aria-describedby), so a screen reader reads them with the field. |
 | Related inputs are grouped | The date chips and the activity settings are each a labelled group (fieldset with a legend, or a named region). |
-| Checkboxes and radio options | A label can be clicked as well as the box itself. Radio groups (the alternatives) have a group label. |
+| Checkboxes and radio options | A label can be clicked as well as the box itself. Radio groups have a group label. Each activity's alternatives are a group labelled "Alternatives for <activity>", and every button names its activity and time, for example "Accept Cycling, Sat 21 Nov 07:00–09:30" (feature 013). |
 
 1.  Keyboard use
 

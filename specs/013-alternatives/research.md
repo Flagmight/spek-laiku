@@ -118,3 +118,24 @@ Nothing new is needed on either side.
 - **Alternatives considered**:
   - Refusing to remove the last activity. That takes a choice away from the user.
   - Keeping the past-plan message. It is wrong.
+
+## 11. Changes during implementation
+
+Recorded for constitution VI. The changes made during implementation do not change the spec's behaviour, the contract's bodies or the data model. The fixes after the code review (last item) add the `started` refusal (spec FR-013) and the plan answers' `version` to the contract.
+
+- **Plan dates for the check**: building every plan date's forecast day (analysis) moved out of `PlanCheckService` into `Services/PlanCheckDays.cs`, keeping the service under 200 lines. `PlanCheckRules.ActivityOf` became `internal` so `PlanScheduleChanges` reuses it.
+- **Saved time**: a move or remove takes "now" from `ForecastPeriod`, the clock every planning rule already uses, instead of a separate `TimeProvider`. Tests still fix the time through `FixedTimeProvider`.
+- **Start time in the request**: `MovePlanEntryRequest.StartTime` is a string read as `HH:mm` by the service, because no request carried a `TimeOnly` before. The JSON is the contract's (`"startTime": "14:00"`). The owner is checked before the fields, so another user's plan answers 403 even with a broken body.
+- **Shared problem bodies**: the 404 ("This plan no longer exists.") and 409 bodies live in `Errors/SavedPlanProblems.cs`, and `PlansController` uses the same 404.
+- **One status line**: "Applying changes…" and "✓ Success: Changes applied." are announced in the "Plan check" region's existing status line, before the check's own message, rather than in a second live region. The refusal and error messages are in `components/changeOutcome.tsx`.
+- **Rejections**: cleared by a subscription to `usePlanCheckStore` whenever a check starts, so the check store needs no knowledge of alternatives.
+- **Focus after a removal**: the "Could not be scheduled" heading got an id and `tabIndex=-1` (`scheduleView.tsx`). When every unscheduled activity was removed by the user, "No suitable time found for any activity" is not shown.
+- **Empty plan**: the `"empty"` status also reaches `usePlanCheckStore`, `savedPlanView.tsx` and `planDetailsActions.tsx` (no **Recalculate**); its text is in `helpers/planProblemText.ts`.
+- **Showing the changed plan**: `useSavedPlanStore` got `replace`, which shows the plan a move or remove returned without loading it again.
+- **Styles**: the alternative button rule is `.entry-alternatives .alternative-actions button`, so it outranks the `.saved-plans td button` margin that made a full-width button wider than its card.
+- **After the code review** (T042):
+  - **Saved time**: a move or remove saves the time cut to whole microseconds, as PostgreSQL stores it, so the plan it answers with has the saved time the next check reads back. Otherwise the page took the check for a newer plan, loaded and checked twice, and lost the focus.
+  - **Version in the plan answers**: `SavedPlanResponse` and `SavedPlanSummaryResponse` carry `version`. After a rename the page's check takes it while the saved time is still the checked one (`usePlanCheckStore.renamed`), so the next Accept is not refused.
+  - **Rename, Save changes and Delete**: the version is checked on every update and delete of a plan, so these feature 011 actions now go through `Services/SavedPlanSaving.cs`. After a version clash they reload the plan and apply the change again (up to 3 times), so the last change wins as before; only a deleted plan answers 404.
+  - **Removing a started activity**: refused with its own code, `started`, and "This activity has already started. It cannot be removed." (spec FR-013, contract).
+  - **The page**: Recalculate clears the outcome of the last change; focus goes to the "Plan check" heading when the check after a change fails; Reject finds the next button without a CSS selector, so a name with a quote works; unscheduled activities are keyed by position.
