@@ -381,14 +381,18 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 **Goal**: Server-side refusal for everyone but the owner, with nothing changed and no forecast request (spec FR-001, User Story 4).
 
-- [ ] T034 [US4] Create `backend/tests/SpekLaiku.IntegrationTests/PlanScheduleChangesAuthorizationTests.cs`. For both move and remove:
+- [x] T034 [US4] Create `backend/tests/SpekLaiku.IntegrationTests/PlanScheduleChangesAuthorizationTests.cs`. For both move and remove:
   - a visitor gets 401 with an empty body;
   - an Administrator, a Suspended Registered User and another Active Registered User each get 403, with no plan data in the body;
   - an unknown plan id gets 404 with "This plan no longer exists.";
   - after each refusal, the stored snapshot and `savedAt` are unchanged and `factory.Forecast.Calls` is unchanged.
 
   Also check that the existing `PlanCheckAuthorizationTests` still cover the check, which now returns alternatives. Add one assertion that a 403 body has no `alternatives` or `version`. This covers constitution III.
-- [ ] T035 [US4] Run the full checks. All must pass. Record the counts here.
+- [x] T035 [US4] Run the full checks. All must pass. Record the counts here.
+  - Result (2026-12-01): all passing.
+    - **Backend**: build with 0 warnings, **905 unit** and **602 integration** (+12) tests, format clean.
+    - **Frontend**: no frontend file changed in Phase 6, so the T033 run stands (109 files, 1647 tests); it runs again in T040.
+    - **T034 note**: both actions are covered for the owner (200), a visitor (401, empty body), an Administrator, a Suspended user and another Registered User (403 with no plan data) and an unknown plan (404). After every refusal the stored version, saved time and snapshot are unchanged and the weather service was not called. `PlanCheckAuthorizationTests` now also checks that a refused check has no `alternatives` or `version`.
 
 **Checkpoint**: Access is enforced and tested. Stop for review.
 
