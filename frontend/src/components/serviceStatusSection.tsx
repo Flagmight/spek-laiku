@@ -26,7 +26,7 @@ export function ServiceStatusSection() {
   }
 
   return (
-    <section aria-labelledby={headingId}>
+    <section aria-labelledby={headingId} className="service-section">
       <h2 id={headingId}>Services</h2>
       <p role="status">
         {checking

@@ -22,7 +22,7 @@ export function ServiceErrorsSection() {
   const errors = useServiceErrorsStore((state) => state.errors)
 
   return (
-    <section aria-labelledby={headingId}>
+    <section aria-labelledby={headingId} className="service-section">
       <h2 id={headingId}>Recent errors</h2>
       <p role="status">{status === "loading" ? loadingErrorsMessage : ""}</p>
       {status === "error" && (

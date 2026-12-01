@@ -13,6 +13,11 @@ import {
   stubFetch,
 } from "./renderApp"
 import { accountList, activeUser, suspendedUser } from "./adminAccountsFixtures"
+import {
+  errorsRoute,
+  serviceStatusRoutes,
+  statusRoute,
+} from "./serviceStatusFixtures"
 import { openCategories } from "./planCategories"
 import { openAdvancedSettings, openPlaces } from "./planToggles"
 import {
@@ -1726,5 +1731,84 @@ describe("Account page accessibility", () => {
     )
     expect(message.closest("[role='status']")).not.toBeNull()
     expect(screen.getByRole("main")).not.toContainElement(message)
+  })
+})
+
+// The Service status page (feature 015 spec FR-002, FR-016, User Story 5).
+describe("Service status accessibility", () => {
+  it("has one h1 and labels each section by its h2", async () => {
+    routeFetch(serviceStatusRoutes())
+    renderApp("/admin/status")
+
+    await screen.findByRole("table", { name: "External services" })
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1)
+    for (const name of ["Services", "Recent errors"]) {
+      const region = screen.getByRole("region", { name })
+      const heading = within(region).getByRole("heading", { level: 2, name })
+      expect(region).toHaveAttribute("aria-labelledby", heading.id)
+    }
+  })
+
+  it("captions both tables and gives each row a row header", async () => {
+    routeFetch(serviceStatusRoutes())
+    renderApp("/admin/status")
+
+    const services = await screen.findByRole("table", {
+      name: "External services",
+    })
+    const errors = await screen.findByRole("table", {
+      name: "Recent service errors",
+    })
+
+    for (const table of [services, errors]) {
+      expect(table.querySelector("caption")).not.toBeNull()
+      const rows = within(table).getAllByRole("row").slice(1)
+      expect(rows.length).toBeGreaterThan(0)
+      for (const row of rows) {
+        expect(within(row).getAllByRole("rowheader")).toHaveLength(1)
+      }
+      expect(within(table).getAllByRole("columnheader").length).toBe(4)
+    }
+  })
+
+  it("tells every status with ✓ or ✗ and a word, never by colour alone", async () => {
+    routeFetch(serviceStatusRoutes())
+    renderApp("/admin/status")
+
+    const table = await screen.findByRole("table", {
+      name: "External services",
+    })
+
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.querySelectorAll("td")[0]?.textContent),
+    ).toEqual([
+      "Status: ✓ Available",
+      "Status: ✓ Available",
+      "Status: ✗ Unavailable",
+    ])
+  })
+
+  it("announces the check and the loading in status regions without moving focus", async () => {
+    routeFetch(
+      serviceStatusRoutes({
+        [statusRoute]: () => new Promise<Response>(() => {}),
+        [errorsRoute]: () => new Promise<Response>(() => {}),
+      }),
+    )
+    renderApp("/admin/status")
+
+    const services = await screen.findByRole("region", { name: "Services" })
+    const recent = screen.getByRole("region", { name: "Recent errors" })
+    const checking = within(services).getByRole("status")
+    const loading = within(recent).getByRole("status")
+
+    expect(checking).toHaveTextContent("Checking services…")
+    expect(loading).toHaveTextContent("Loading recent errors…")
+    expect(services).not.toContainElement(document.activeElement as HTMLElement)
+    expect(recent).not.toContainElement(document.activeElement as HTMLElement)
   })
 })
