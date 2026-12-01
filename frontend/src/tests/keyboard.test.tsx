@@ -315,6 +315,7 @@ describe("keyboard use of the Activity categories page", () => {
     const expected = [
       screen.getByRole("link", { name: "Skip to main content" }),
       screen.getByRole("link", { name: "Home" }),
+      screen.getByRole("link", { name: "Service status" }),
       screen.getByRole("link", { name: "Categories" }),
       screen.getByRole("link", { name: "Users" }),
       screen.getByRole("button", { name: "Log out" }),
@@ -367,8 +368,8 @@ describe("keyboard use of the Activity categories page", () => {
     const user = userEvent.setup()
     renderApp("/admin/categories")
     await screen.findByRole("button", { name: "Edit Museum" })
-    // Skip link, Home, Categories, Users (feature 014), Log out, then Create category.
-    for (let step = 0; step < 6; step++) {
+    // Skip link, Home, Service status, Categories, Users (feature 014), Log out, then Create category.
+    for (let step = 0; step < 7; step++) {
       await user.tab()
     }
     expect(
@@ -1302,6 +1303,7 @@ describe("keyboard use of the User accounts page", () => {
     const expected = [
       screen.getByRole("link", { name: "Skip to main content" }),
       screen.getByRole("link", { name: "Home" }),
+      screen.getByRole("link", { name: "Service status" }),
       screen.getByRole("link", { name: "Categories" }),
       screen.getByRole("link", { name: "Users" }),
       screen.getByRole("button", { name: "Log out" }),

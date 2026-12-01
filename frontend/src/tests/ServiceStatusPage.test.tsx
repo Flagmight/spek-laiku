@@ -378,3 +378,80 @@ describe("ServiceStatusPage: Services", () => {
     expect(section("Services").queryByRole("alert")).toBeNull()
   })
 })
+
+function serviceStatusRequests(requests: RecordedRequest[]) {
+  return requests.filter(
+    (request) =>
+      request.path === statusRoute.slice(4) ||
+      request.path === errorsRoute.slice(4),
+  )
+}
+
+// Feature 015 spec User Story 3, FR-013, FR-014: the same guards as the other admin pages.
+describe("ServiceStatusPage: access", () => {
+  it("sends a visitor to log in, then opens the page after an administrator logs in", async () => {
+    const administrator = signedInUser("Administrator")
+    let signedIn = false
+    const { requests } = routeFetch({
+      "GET /api/auth/me": () =>
+        signedIn ? jsonResponse(200, administrator) : jsonResponse(401),
+      "POST /api/auth/login": () => {
+        signedIn = true
+        return jsonResponse(200, administrator)
+      },
+      [statusRoute]: () => jsonResponse(200, allAvailable),
+      [errorsRoute]: () => jsonResponse(200, errorList([])),
+    })
+    const { currentLocation } = renderAppWithLocation("/admin/status")
+
+    expect(await screen.findByText("Log in to continue.")).toBeInTheDocument()
+    expect(currentLocation()).toBe("/login?returnTo=%2Fadmin%2Fstatus")
+    expect(serviceStatusRequests(requests)).toHaveLength(0)
+
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText("Email"), administrator.email)
+    await user.type(screen.getByLabelText("Password"), "Password123!")
+    await user.click(screen.getByRole("button", { name: "Log in" }))
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Service status" }),
+    ).toBeInTheDocument()
+    expect(currentLocation()).toBe("/admin/status")
+  })
+
+  it("shows Access denied to an Active Registered User without asking the server", async () => {
+    const { requests, currentLocation } = render({}, () =>
+      signedInUser("Registered User"),
+    )
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Access denied" }),
+    ).toBeInTheDocument()
+    expect(currentLocation()).toBe("/admin/status")
+    expect(
+      screen.queryByRole("heading", { name: "Service status" }),
+    ).not.toBeInTheDocument()
+    expect(serviceStatusRequests(requests)).toHaveLength(0)
+  })
+
+  it.each([
+    ["Registered User", "Suspended"],
+    ["Administrator", "Suspended"],
+  ] as const)(
+    "sends a %s with status %s to the Account suspended page",
+    async (role, status) => {
+      const { requests, currentLocation } = render({}, () =>
+        signedInUser(role, status),
+      )
+
+      expect(
+        await screen.findByRole("heading", {
+          level: 1,
+          name: "Account suspended",
+        }),
+      ).toBeInTheDocument()
+      expect(currentLocation()).toBe("/account-suspended")
+      expect(serviceStatusRequests(requests)).toHaveLength(0)
+    },
+  )
+})

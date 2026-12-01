@@ -151,7 +151,7 @@ describe("top navigation", () => {
 })
 
 describe("top navigation for administrators", () => {
-  it("shows Home, Categories, Users and Log out to an Active Administrator", async () => {
+  it("shows Home, Service status, Categories, Users and Log out to an Active Administrator", async () => {
     stubFetch(() =>
       jsonResponse(200, { ...signedInUser, role: "Administrator" }),
     )
@@ -164,7 +164,11 @@ describe("top navigation for administrators", () => {
       navigation()
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["Home", "Categories", "Users", "Log out"])
+    ).toEqual(["Home", "Service status", "Categories", "Users", "Log out"])
+    // Service status comes first (feature 015 spec FR-001).
+    expect(
+      navigation().getByRole("link", { name: "Service status" }),
+    ).toHaveAttribute("href", "/admin/status")
     // Users comes right after Categories (feature 014 spec FR-016).
     expect(navigation().getByRole("link", { name: "Users" })).toHaveAttribute(
       "href",
@@ -176,12 +180,17 @@ describe("top navigation for administrators", () => {
     ["a visitor", 401, undefined],
     ["an Active Registered User", 200, signedInUser],
     [
+      "a Suspended Registered User",
+      200,
+      { ...signedInUser, accountStatus: "Suspended" },
+    ],
+    [
       "a Suspended Administrator",
       200,
       { ...signedInUser, role: "Administrator", accountStatus: "Suspended" },
     ],
   ])(
-    "does not show Categories or Users to %s",
+    "does not show Service status, Categories or Users to %s",
     async (_caller, status, body) => {
       stubFetch(() => jsonResponse(status, body))
       renderApp("/")
@@ -197,6 +206,9 @@ describe("top navigation for administrators", () => {
         navigation().queryByRole("link", { name: "Categories" }),
       ).toBeNull()
       expect(navigation().queryByRole("link", { name: "Users" })).toBeNull()
+      expect(
+        navigation().queryByRole("link", { name: "Service status" }),
+      ).toBeNull()
     },
   )
 })

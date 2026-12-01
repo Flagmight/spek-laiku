@@ -5,10 +5,11 @@ import { useCurrentUserStore } from "../stores/useCurrentUserStore"
 import { LogoutButton } from "./logoutButton"
 
 // A visitor sees Home, Log in and Register; a signed-in user, of any role or status, sees Home
-// and Log out (FR-016, FR-021). An Active Administrator also sees Categories between them
-// (feature 003, FR-017), then Users (feature 014, spec FR-016); a Suspended Administrator sees neither. A visitor and an Active Registered
-// User also see Create plan after Home (feature 004, spec FR-001, FR-002). An Active Registered User
-// also sees My plans after Create plan (feature 010, spec FR-014), then Account (feature 016, spec FR-010).
+// and Log out (FR-016, FR-021). Between them an Active Administrator also sees Service status (feature 015,
+// spec FR-001), Categories (feature 003, FR-017) and Users (feature 014, spec FR-016); a Suspended Administrator
+// sees none of them. A visitor and an Active Registered User also see Create plan after Home (feature 004,
+// spec FR-001, FR-002). An Active Registered User also sees My plans after Create plan (feature 010, spec FR-014),
+// then Account (feature 016, spec FR-010).
 export function TopNavigation() {
   const status = useCurrentUserStore((state) => state.status)
   const user = useCurrentUserStore((state) => state.user)
@@ -53,6 +54,9 @@ export function TopNavigation() {
       )}
       {showAdministratorLinks && (
         <>
+          <li>
+            <NavLink to="/admin/status">Service status</NavLink>
+          </li>
           <li>
             <NavLink to="/admin/categories">Categories</NavLink>
           </li>
