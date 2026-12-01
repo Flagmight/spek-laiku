@@ -18,6 +18,7 @@ const plans: SavedPlanSummary[] = [
     locationName: "Kaunas",
     dates: ["2026-11-21", "2026-11-22"],
     savedAt: "2026-11-18T12:05:00Z",
+    version: 1,
   },
   {
     id: "plan-2",
@@ -25,6 +26,7 @@ const plans: SavedPlanSummary[] = [
     locationName: "Vilnius",
     dates: ["2026-11-25"],
     savedAt: "2026-11-17T09:30:00Z",
+    version: 1,
   },
   {
     id: "plan-1",
@@ -32,6 +34,7 @@ const plans: SavedPlanSummary[] = [
     locationName: "Klaipėda",
     dates: ["2026-11-20"],
     savedAt: "2026-11-16T18:00:00Z",
+    version: 1,
   },
 ]
 

@@ -112,19 +112,19 @@ public sealed class SavedPlanEditService(
     /// <summary>
     /// Applies the change and saves. Another request that saved the same generated schedule first breaks the
     /// unique index; that change is refused like an expired schedule, and the stored plan is left as it was. A plan
-    /// another request deleted after the ownership check counts as not found, as in
-    /// <see cref="SavedPlanChangeService.DeleteAsync"/>.
+    /// another request deleted after the ownership check counts as not found, and one another request changed is
+    /// changed again (<see cref="SavedPlanSaving"/>).
     /// </summary>
     private async Task<SavedPlanChange> SaveAsync(
         SavedPlan plan,
         Action change,
         CancellationToken cancellationToken)
     {
-        change();
         try
         {
-            await context.SaveChangesAsync(cancellationToken);
-            return SavedPlanChange.Changed(plan);
+            return await SavedPlanSaving.SaveAsync(context, plan, change, cancellationToken)
+                ? SavedPlanChange.Changed(plan)
+                : SavedPlanChange.NotFound;
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException
         {
@@ -133,10 +133,6 @@ public sealed class SavedPlanEditService(
         })
         {
             return SavedPlanChange.Invalid([SavedPlanValidator.ScheduleExpired]);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return SavedPlanChange.NotFound;
         }
     }
 

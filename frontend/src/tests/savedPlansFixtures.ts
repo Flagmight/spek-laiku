@@ -85,6 +85,7 @@ export function savedPlanSummaries(
     locationName: "Kaunas",
     dates: ["2026-11-21", "2026-11-22"],
     savedAt: "2026-11-18T12:05:00Z",
+    version: 1,
   }))
 }
 
@@ -92,6 +93,7 @@ export const savedPlan: SavedPlan = {
   id: savedPlanId,
   name: longPlanName,
   savedAt: "2026-11-18T12:05:00Z",
+  version: 1,
   location: {
     id: 598316,
     name: "Kaunas",
@@ -144,6 +146,7 @@ export function planCheckWith(
 ): PlanCheck {
   return {
     savedAt: plan.savedAt,
+    version: 1,
     status: "checked",
     forecastUpdatedAt: "14:05",
     entries: plan.scheduled.map((activity, index) => ({
@@ -154,6 +157,7 @@ export function planCheckWith(
       past: false,
       weather: activity.weather,
       problems: [],
+      alternatives: [],
       ...entries[index],
     })),
   }
@@ -233,4 +237,71 @@ export function twoProblemRoutes() {
     [`GET /api/plans/${savedPlanId}/check`]: () =>
       jsonResponse(200, twoProblemCheck),
   }
+}
+
+// A saved plan with two activities on Sat 21 Nov (Cycling 10:00 to 13:00, then Museum 14:00 to 16:00) and one
+// unscheduled activity, for the plan page tests (features 010 to 013).
+export const weekendPlan: SavedPlan = {
+  id: savedPlanId,
+  name: "Weekend in Kaunas",
+  savedAt: "2026-11-18T12:05:00Z",
+  version: 1,
+  location: {
+    id: 598316,
+    name: "Kaunas",
+    area: "Kaunas County",
+    latitude: 54.90156,
+    longitude: 23.90909,
+  },
+  dates: ["2026-11-21", "2026-11-22"],
+  maxTravelDistanceKm: 30,
+  activities: savedPlan.activities,
+  scheduled: [
+    {
+      activityName: "Cycling",
+      date: "2026-11-21",
+      startTime: "10:00",
+      endTime: "13:00",
+      place: {
+        name: "Nemunas cycle path",
+        latitude: 54.8972,
+        longitude: 23.8861,
+        distanceKm: 3.4,
+        area: "Kaunas",
+      },
+      weather: {
+        temperatureC: 8.5,
+        rainMmPerHour: 0,
+        windMs: 3.2,
+        isIndoor: false,
+      },
+      travel: null,
+    },
+    {
+      activityName: "Museum",
+      date: "2026-11-21",
+      startTime: "14:00",
+      endTime: "16:00",
+      place: {
+        name: "Kaunas Castle",
+        latitude: 54.8985,
+        longitude: 23.8853,
+        distanceKm: 1.2,
+        area: "Kaunas",
+      },
+      weather: {
+        temperatureC: null,
+        rainMmPerHour: null,
+        windMs: null,
+        isIndoor: true,
+      },
+      travel: {
+        fromPlaceName: "Nemunas cycle path",
+        distanceKm: 1.1,
+        overLimit: false,
+      },
+    },
+  ],
+  unscheduled: [{ activityName: "Kayaking", reason: "noSuitableTime" }],
+  travel: { maxDistanceKm: 30, tripsOverLimit: 0 },
 }

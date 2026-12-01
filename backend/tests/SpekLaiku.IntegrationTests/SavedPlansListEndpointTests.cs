@@ -43,7 +43,7 @@ public class SavedPlansListEndpointTests(PostgreSqlApiFactory factory)
         var plans = (await ReadAsync(response)).EnumerateArray().ToList();
         Assert.Equal([third, second, first], plans.Select(plan => plan.GetProperty("id").GetGuid()));
         Assert.All(plans, plan => Assert.Equal(
-            ["id", "name", "locationName", "dates", "savedAt"],
+            ["id", "name", "locationName", "dates", "savedAt", "version"],
             plan.EnumerateObject().Select(property => property.Name)));
         Assert.Equal("Third", plans[0].GetProperty("name").GetString());
         Assert.Equal("2026-11-10T12:22:00+00:00", plans[0].GetProperty("savedAt").GetString());
@@ -125,7 +125,7 @@ public class SavedPlansListEndpointTests(PostgreSqlApiFactory factory)
         var plans = (await ReadAsync(response)).EnumerateArray().ToList();
         Assert.Equal(50, plans.Count);
         Assert.Equal("Copy 49", plans[0].GetProperty("name").GetString());
-        Assert.All(plans, plan => Assert.Equal(5, plan.EnumerateObject().Count()));
+        Assert.All(plans, plan => Assert.Equal(6, plan.EnumerateObject().Count()));
         var body = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("scheduled", body);
         Assert.DoesNotContain("snapshot", body, StringComparison.OrdinalIgnoreCase);

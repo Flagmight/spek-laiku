@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react"
+import { usePlanAlternativesStore } from "../stores/usePlanAlternativesStore"
 import { usePlanCheckStore } from "../stores/usePlanCheckStore"
 import { useRenamePlanStore } from "../stores/useRenamePlanStore"
 import type { SavedPlan, SavedPlanSummary } from "../types/savedPlan"
@@ -62,7 +63,7 @@ export function PlanDetailsActions({
     <>
       <p className="plan-actions">
         <EditPlanButton plan={plan} />{" "}
-        {checkStatus !== "allPast" && (
+        {checkStatus !== "allPast" && checkStatus !== "empty" && (
           <>
             <button
               type="button"
@@ -71,6 +72,7 @@ export function PlanDetailsActions({
               disabled={checking}
               onClick={() => {
                 returnFocusToRecalculate.current = true
+                usePlanAlternativesStore.getState().clearOutcome()
                 void usePlanCheckStore.getState().check(plan.id)
               }}
             >

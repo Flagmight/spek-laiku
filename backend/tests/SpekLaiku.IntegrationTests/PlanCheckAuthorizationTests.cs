@@ -163,5 +163,7 @@ public sealed class PlanCheckAuthorizationTests : IDisposable
         Assert.DoesNotContain(location.Name, body);
         Assert.DoesNotContain(Kayaking.Name, body);
         Assert.DoesNotContain("entries", body);
+        Assert.DoesNotContain("alternatives", body);
+        Assert.DoesNotContain("version", body);
     }
 }

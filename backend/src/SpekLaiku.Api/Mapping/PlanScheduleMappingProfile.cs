@@ -13,8 +13,7 @@ public sealed class PlanScheduleMappingProfile : Profile
 {
     public PlanScheduleMappingProfile()
     {
-        CreateMap<UnscheduledReason, string>().ConvertUsing(
-            reason => reason == UnscheduledReason.NoPlace ? "noPlace" : "noSuitableTime");
+        CreateMap<UnscheduledReason, string>().ConvertUsing(reason => ReasonName(reason));
         CreateMap<WeatherSnapshot, WeatherSnapshotResponse>();
         CreateMap<TravelLeg, TravelLegResponse>();
         CreateMap<TravelSummary, TravelSummaryResponse>();
@@ -29,4 +28,11 @@ public sealed class PlanScheduleMappingProfile : Profile
                 options => options.MapFrom(_ => (Guid?)null));
     }
 
+    public static string ReasonName(UnscheduledReason reason) => reason switch
+    {
+        UnscheduledReason.NoPlace => "noPlace",
+        UnscheduledReason.NoSuitableTime => "noSuitableTime",
+        UnscheduledReason.Removed => "removed",
+        _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null)
+    };
 }

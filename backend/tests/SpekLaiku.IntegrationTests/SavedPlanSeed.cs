@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,6 +44,37 @@ internal sealed class SavedPlanSeed(PostgreSqlApiFactory factory)
     public static async Task<(HttpStatusCode Status, JsonElement Body)> CheckAsync(HttpClient client, string id)
     {
         using var response = await client.GetAsync($"/api/plans/{id}/check");
+        var text = await response.Content.ReadAsStringAsync();
+        if (string.IsNullOrEmpty(text))
+        {
+            return (response.StatusCode, default);
+        }
+
+        using var document = JsonDocument.Parse(text);
+        return (response.StatusCode, document.RootElement.Clone());
+    }
+
+    /// <summary>Sends <c>POST .../schedule/{entryIndex}/move</c> (feature 013) and returns the status and body, if any.</summary>
+    public static Task<(HttpStatusCode Status, JsonElement Body)> MoveAsync(
+        HttpClient client, Guid id, int entryIndex, uint? version, string? date, string? startTime) =>
+        PostAsync(client, $"/api/plans/{id}/schedule/{entryIndex}/move", new { version, date, startTime });
+
+    /// <summary>Sends <c>POST .../schedule/{entryIndex}/remove</c> (feature 013) and returns the status and body, if any.</summary>
+    public static Task<(HttpStatusCode Status, JsonElement Body)> RemoveAsync(
+        HttpClient client, Guid id, int entryIndex, uint? version) =>
+        PostAsync(client, $"/api/plans/{id}/schedule/{entryIndex}/remove", new { version });
+
+    /// <summary>The plan's version as its check returns it.</summary>
+    public static async Task<uint> VersionAsync(HttpClient client, Guid id)
+    {
+        var (status, body) = await CheckAsync(client, id);
+        Assert.Equal(HttpStatusCode.OK, status);
+        return body.GetProperty("version").GetUInt32();
+    }
+
+    private static async Task<(HttpStatusCode Status, JsonElement Body)> PostAsync(HttpClient client, string path, object body)
+    {
+        using var response = await client.PostAsJsonAsync(path, body);
         var text = await response.Content.ReadAsStringAsync();
         if (string.IsNullOrEmpty(text))
         {
@@ -151,5 +183,17 @@ internal sealed class SavedPlanSeed(PostgreSqlApiFactory factory)
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var plan = await context.SavedPlans.AsNoTracking().SingleAsync(saved => saved.Id == id);
         return JsonSerializer.Serialize(plan.Snapshot, PlanSnapshotConversion.JsonOptions);
+    }
+
+    /// <summary>
+    /// The plan as stored: its version, saved time and snapshot JSON, for the "plan unchanged" tests of feature 013.
+    /// The version is read without the check, so the forecast cache is not filled.
+    /// </summary>
+    public async Task<(uint Version, DateTime SavedAtUtc, string SnapshotJson)> StoredAsync(Guid id)
+    {
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var plan = await context.SavedPlans.AsNoTracking().SingleAsync(saved => saved.Id == id);
+        return (plan.Version, plan.SavedAtUtc, JsonSerializer.Serialize(plan.Snapshot, PlanSnapshotConversion.JsonOptions));
     }
 }

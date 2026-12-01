@@ -349,4 +349,71 @@ public sealed class TravelDistanceRulesTests
         Assert.Equal([false, true, true], scheduled.Where(s => s.Travel is not null).Select(s => s.Travel!.OverLimit));
         Assert.Equal(2, summary.TripsOverLimit);
     }
+
+    // --- measuring again with the places kept (feature 013 research section 5) ---
+
+    [Fact]
+    public void Remeasure_KeepsEveryPlace_AndGivesTheFirstActivityOfEachDateNoTrip()
+    {
+        var far = North("Far", 40);
+        var (scheduled, _) = TravelDistanceRules.Remeasure(
+            [
+                Activity("Kayaking", CategoryA, Start, Date1, 8, 10) with { Travel = new TravelLeg("Old", 9m, true) },
+                Activity("Picnic", CategoryB, far, Date1, 12, 14),
+                Activity("Museum", CategoryC, far, Date2, 9, 11) with { Travel = new TravelLeg("Old", 9m, true) }
+            ],
+            MaxKm);
+
+        Assert.Equal([Start, far, far], scheduled.Select(activity => activity.Place));
+        Assert.Null(scheduled[0].Travel);
+        Assert.Equal(new TravelLeg("Start", 40.0m, OverLimit: true), scheduled[1].Travel);
+        Assert.Null(scheduled[2].Travel);
+    }
+
+    [Theory]
+    [InlineData(29.9, false)]
+    [InlineData(30.0, false)]
+    [InlineData(30.1, true)]
+    public void Remeasure_RoundsToTenthsAndFlagsOnlyTripsOverTheMaximum(double km, bool overLimit)
+    {
+        var (scheduled, summary) = TravelDistanceRules.Remeasure(
+            [
+                Activity("Kayaking", CategoryA, Start, Date1, 8, 10),
+                Activity("Picnic", CategoryB, North("Next", km), Date1, 12, 14)
+            ],
+            MaxKm);
+
+        Assert.Equal((decimal)km, scheduled[1].Travel!.DistanceKm);
+        Assert.Equal(overLimit, scheduled[1].Travel!.OverLimit);
+        Assert.Equal(new TravelSummary(MaxKm, overLimit ? 1 : 0), summary);
+    }
+
+    [Fact]
+    public void Remeasure_WalksEachDateInStartOrder_SoAMovedActivityChangesTheNextTrip()
+    {
+        // Picnic was moved between Kayaking and Museum: Museum's trip now starts at Picnic's place.
+        var (scheduled, summary) = TravelDistanceRules.Remeasure(
+            [
+                Activity("Museum", CategoryC, North("Museum place", 10), Date1, 15, 17),
+                Activity("Kayaking", CategoryA, Start, Date1, 8, 10),
+                Activity("Picnic", CategoryB, North("Picnic place", 45), Date1, 11, 13)
+            ],
+            MaxKm);
+
+        Assert.Equal(["Kayaking", "Picnic", "Museum"], scheduled.Select(activity => activity.ActivityName));
+        Assert.Equal(new TravelLeg("Start", 45.0m, OverLimit: true), scheduled[1].Travel);
+        Assert.Equal(new TravelLeg("Picnic place", 35.0m, OverLimit: true), scheduled[2].Travel);
+        Assert.Equal(2, summary.TripsOverLimit);
+    }
+
+    [Fact]
+    public void Remeasure_OfAScheduleFromApply_GivesTheSameTrips()
+    {
+        var (applied, appliedSummary) = ApplyWithSecondIn([North("Near", 5), North("Far", 40)], MaxKm);
+
+        var (remeasured, summary) = TravelDistanceRules.Remeasure(applied, MaxKm);
+
+        Assert.Equal(applied, remeasured);
+        Assert.Equal(appliedSummary, summary);
+    }
 }

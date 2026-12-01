@@ -29,7 +29,7 @@ public class SavePlanEndpointTests(PostgreSqlApiFactory factory)
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await ReadAsync(response);
-        Assert.Equal(["id", "name", "locationName", "dates", "savedAt"], Keys(body));
+        Assert.Equal(["id", "name", "locationName", "dates", "savedAt", "version"], Keys(body));
         var id = body.GetProperty("id").GetGuid();
         // CreatedAtAction writes the address of GET /api/plans/{id} (absolute, with the request's host).
         Assert.EndsWith($"/api/plans/{id}", response.Headers.Location?.ToString());

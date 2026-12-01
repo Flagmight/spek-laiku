@@ -16,6 +16,9 @@ export const noProblemsText =
 export const allPastText =
   "This plan's dates have passed. It is not checked against the forecast."
 
+// A plan without scheduled activities, for example after the last one was removed (feature 013 research section 10).
+export const emptyPlanText = "No activities are scheduled. Nothing to check."
+
 // The reason of one broken rule, word for word as in spec User Story 3.
 export function planProblemText(problem: PlanProblem): string {
   const { time, value, limit } = problem

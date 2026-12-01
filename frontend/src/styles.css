@@ -823,6 +823,34 @@ main a.row-action {
   cursor: not-allowed;
 }
 
+/* Alternatives (feature 013). Each activity's alternatives reuse the saved plans table and cards above: a table from
+   40em, a card per alternative on phones with labelled values. On phones Accept, Reject, Keep and Remove from
+   schedule are full width (docs/ux-design.md section 8). While a change is being applied they stay focusable, so
+   they are marked aria-disabled instead of disabled, and look like disabled buttons. The button rule names
+   .alternative-actions so that it outranks the ".saved-plans td button" margin, which would make a full-width button
+   wider than its card. */
+.entry-alternatives {
+  margin-top: 8px;
+}
+
+.alternatives-heading {
+  margin: 0;
+  font-weight: 600;
+}
+
+.entry-alternatives .alternative-actions button {
+  display: block;
+  width: 100%;
+  margin: 8px 0 0;
+}
+
+.entry-alternatives button[aria-disabled="true"] {
+  border-color: #9aa5b1;
+  background: #9aa5b1;
+  color: #ffffff;
+  cursor: not-allowed;
+}
+
 /* "Editing '<name>'": the framed notice of the planning steps, with Cancel editing below the text. */
 .editing-notice p {
   margin: 0;
@@ -1127,6 +1155,12 @@ main a.row-action {
 
   /* Check again and Retry on the Service status page fit their text (feature 015). */
   .service-section button {
+    display: inline-block;
+    width: auto;
+  }
+
+  /* Accept, Reject, Keep and Remove from schedule fit their text (feature 013). */
+  .entry-alternatives .alternative-actions button {
     display: inline-block;
     width: auto;
   }

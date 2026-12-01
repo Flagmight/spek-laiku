@@ -3,6 +3,7 @@ import { renamePlan } from "../api/savedPlansApi"
 import type { RenamePlanAnswer } from "../api/savedPlansApi"
 import { startTimeout } from "../helpers/timedRequest"
 import { useCurrentUserStore } from "./useCurrentUserStore"
+import { usePlanCheckStore } from "./usePlanCheckStore"
 import { usePlanEditStore } from "./usePlanEditStore"
 import { useSavedPlanStore } from "./useSavedPlanStore"
 import { nameRequiredMessage } from "./useSavePlanStore"
@@ -68,6 +69,7 @@ function toResult(answer: RenamePlanAnswer | null): Result {
       // the new name, so Save changes does not undo the rename (feature 011 code review).
       useSavedPlanStore.getState().rename(answer.plan.name)
       usePlanEditStore.getState().rename(answer.plan.id, answer.plan.name)
+      usePlanCheckStore.getState().renamed(answer.plan)
       return { status: "renamed", nameError: null }
     case "invalid":
       return { status: "invalid", nameError: answer.errors.name ?? null }

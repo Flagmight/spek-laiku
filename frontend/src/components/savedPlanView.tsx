@@ -41,7 +41,9 @@ export function SavedPlanView({
     checkStatus === "checked" && current?.forecastUpdatedAt ? current : null
   // Every activity has started: the entries are marked past, and the note still says this is the plan as saved,
   // because no forecast was used (spec User Story 5).
-  const shown = checked ?? (checkStatus === "allPast" ? current : null)
+  const shown =
+    checked ??
+    (checkStatus === "allPast" || checkStatus === "empty" ? current : null)
 
   return (
     <>

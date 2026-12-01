@@ -19,6 +19,8 @@ export interface SavedPlanState {
   retry: () => Promise<void>
   // Shows a new name after a rename, without loading the plan again (feature 011 spec FR-014).
   rename: (name: string) => void
+  // Shows the plan as a change saved it, without loading it again (feature 013 spec FR-008, FR-013).
+  replace: (plan: SavedPlan) => void
   // The plan was deleted after it loaded, for example in another tab: the page says it no longer exists
   // (feature 012 spec User Story 6, research section 13).
   markGone: () => void
@@ -79,6 +81,7 @@ export const useSavedPlanStore = create<SavedPlanState>()((set, get) => ({
       await load(planId)
     }
   },
+  replace: (plan) => set({ status: "loaded", plan }),
   rename: (name) =>
     set((state) => (state.plan ? { plan: { ...state.plan, name } } : {})),
   markGone: () => {

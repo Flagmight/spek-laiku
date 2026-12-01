@@ -53,6 +53,22 @@ describe("usePlanCheckStore", () => {
     expect(store().result).toEqual(allPast)
   })
 
+  // Feature 013 research section 10: a plan without scheduled activities.
+  it("is empty for an empty answer", async () => {
+    const empty = {
+      ...planCheckNoProblems,
+      status: "empty",
+      forecastUpdatedAt: null,
+      entries: [],
+    }
+    routeFetch({ [route]: () => jsonResponse(200, empty) })
+
+    await store().check(savedPlanId)
+
+    expect(store().status).toBe("empty")
+    expect(store().result).toEqual(empty)
+  })
+
   it.each([
     [503, { status: 503, service: "forecast" }, "weatherUnavailable"],
     [429, { status: 429 }, "tooManyRequests"],
@@ -181,5 +197,43 @@ describe("usePlanCheckStore", () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+// Feature 013 code review: a rename changes the plan's version, so a later Accept would be refused.
+describe("usePlanCheckStore renamed", () => {
+  const checked = { ...planCheckNoProblems, version: 1 }
+  const renamedPlan = {
+    id: savedPlanId,
+    name: "Renamed",
+    locationName: "Kaunas",
+    dates: savedPlan.dates,
+    savedAt: checked.savedAt,
+    version: 2,
+  }
+
+  it("takes the renamed plan's version while its saved time is the checked one", () => {
+    usePlanCheckStore.setState({
+      status: "checked",
+      planId: savedPlanId,
+      result: checked,
+    })
+
+    store().renamed(renamedPlan)
+
+    expect(store().result).toEqual({ ...checked, version: 2 })
+  })
+
+  it("keeps the checked version when the plan was saved again elsewhere, or is another plan", () => {
+    usePlanCheckStore.setState({
+      status: "checked",
+      planId: savedPlanId,
+      result: checked,
+    })
+
+    store().renamed({ ...renamedPlan, savedAt: "2026-11-20T09:00:00Z" })
+    store().renamed({ ...renamedPlan, id: "another-plan" })
+
+    expect(store().result).toEqual(checked)
   })
 })

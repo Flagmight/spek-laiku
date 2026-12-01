@@ -143,11 +143,5 @@ public sealed class PlansController(
             _ => throw new InvalidOperationException("A changed plan result needs the plan and a success answer."),
         };
 
-    private NotFoundObjectResult PlanNotFound() =>
-        NotFound(new ProblemDetails
-        {
-            Status = StatusCodes.Status404NotFound,
-            Title = "Not found.",
-            Detail = "This plan no longer exists."
-        });
+    private NotFoundObjectResult PlanNotFound() => NotFound(SavedPlanProblems.NotFound());
 }

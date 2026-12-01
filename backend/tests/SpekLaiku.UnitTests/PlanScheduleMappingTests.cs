@@ -33,6 +33,16 @@ public sealed class PlanScheduleMappingTests : IDisposable
         mapper.ConfigurationProvider.AssertConfigurationIsValid();
     }
 
+    // Feature 013 spec FR-013: an activity its owner removed from a saved plan.
+    [Theory]
+    [InlineData(UnscheduledReason.NoPlace, "noPlace")]
+    [InlineData(UnscheduledReason.NoSuitableTime, "noSuitableTime")]
+    [InlineData(UnscheduledReason.Removed, "removed")]
+    public void UnscheduledReason_MapsToItsCamelCaseName(UnscheduledReason reason, string expected)
+    {
+        Assert.Equal(expected, mapper.Map<string>(reason));
+    }
+
     [Fact]
     public void PlanSchedule_LeavesTheGeneratedScheduleIdToTheController()
     {

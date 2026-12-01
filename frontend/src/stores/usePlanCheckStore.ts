@@ -3,6 +3,7 @@ import { checkPlan } from "../api/planCheckApi"
 import type { PlanCheckAnswer } from "../api/planCheckApi"
 import { startTimeout } from "../helpers/timedRequest"
 import type { PlanCheck } from "../types/planCheck"
+import type { SavedPlanSummary } from "../types/savedPlan"
 import { useCurrentUserStore } from "./useCurrentUserStore"
 import { useSavedPlanStore } from "./useSavedPlanStore"
 
@@ -11,6 +12,7 @@ export type PlanCheckStatus =
   | "checking"
   | "checked"
   | "allPast"
+  | "empty"
   | "weatherUnavailable"
   | "tooManyRequests"
   | "serverError"
@@ -21,12 +23,16 @@ export type PlanCheckStatus =
 export interface PlanCheckState {
   status: PlanCheckStatus
   planId: string | null
-  // Set only when status is "checked" or "allPast".
+  // Set only when status is "checked", "allPast" or "empty".
   result: PlanCheck | null
   controller: AbortController | null
   // Does nothing while a check is running.
   check: (planId: string) => Promise<void>
   retry: () => Promise<void>
+  // After a rename of the checked plan: its new version, so a later Accept is not refused as a change (feature 013
+  // code review). Taken only while the saved time is the checked one, so a schedule change made elsewhere in
+  // between still refuses it.
+  renamed: (plan: SavedPlanSummary) => void
   // Aborts a running check, for example when the page closes; its answer is then ignored.
   reset: () => void
 }
@@ -42,7 +48,7 @@ function toResult(answer: PlanCheckAnswer | null): Result {
   switch (answer?.kind) {
     case "check":
       return {
-        status: answer.check.status === "allPast" ? "allPast" : "checked",
+        status: answer.check.status,
         result: answer.check,
       }
     case "weatherUnavailable":
@@ -92,6 +98,12 @@ export const usePlanCheckStore = create<PlanCheckState>()((set, get) => ({
     const { planId, check } = get()
     if (planId) {
       await check(planId)
+    }
+  },
+  renamed: (plan) => {
+    const { planId, result } = get()
+    if (planId === plan.id && result && result.savedAt === plan.savedAt) {
+      set({ result: { ...result, version: plan.version } })
     }
   },
   reset: () => {

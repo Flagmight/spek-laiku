@@ -31,14 +31,14 @@ public class DuplicatePlanEndpointTests(PostgreSqlApiFactory factory)
         Assert.NotEqual(original, copyId);
         Assert.Equal($"/api/plans/{copyId}", response.Headers.Location?.AbsolutePath);
         Assert.Equal(
-            ["id", "name", "locationName", "dates", "savedAt"],
+            ["id", "name", "locationName", "dates", "savedAt", "version"],
             copy.EnumerateObject().Select(property => property.Name));
         Assert.Equal("Copy of Weekend in Kaunas", copy.GetProperty("name").GetString());
         Assert.Equal("2026-11-10T12:20:00+00:00", copy.GetProperty("savedAt").GetString());
     }
 
     [Fact]
-    public async Task TheCopy_HasTheOriginalsContentExceptItsIdAndName()
+    public async Task TheCopy_HasTheOriginalsContentExceptItsIdNameAndVersion()
     {
         using var client = await factory.CreateSignedInClientAsync();
         var original = await SaveAsync(client, "Weekend", ScheduleScenario.Now);
@@ -49,7 +49,7 @@ public class DuplicatePlanEndpointTests(PostgreSqlApiFactory factory)
         var copyBody = await GetPlanAsync(client, copyId);
 
         Assert.Equal("Copy of Weekend", copyBody.GetProperty("name").GetString());
-        foreach (var property in originalBody.EnumerateObject().Where(property => property.Name is not ("id" or "name")))
+        foreach (var property in originalBody.EnumerateObject().Where(property => property.Name is not ("id" or "name" or "version")))
         {
             Assert.Equal(property.Value.GetRawText(), copyBody.GetProperty(property.Name).GetRawText());
         }
