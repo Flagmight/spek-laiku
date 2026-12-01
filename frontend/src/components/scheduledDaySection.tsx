@@ -3,6 +3,7 @@ import { planProblemText, scheduledEntryId } from "../helpers/planProblemText"
 import { scheduleWeatherText, travelText } from "../helpers/scheduleText"
 import type { PlanCheckEntry } from "../types/planCheck"
 import type { ScheduledActivity } from "../types/planSchedule"
+import { EntryAlternatives } from "./entryAlternatives"
 
 // The check of one entry and the entry's position in the whole schedule, which names its id.
 export interface ScheduledEntryCheck {
@@ -16,7 +17,8 @@ export interface ScheduledEntryCheck {
 // maxDistanceKm is the limit the server checked the trips against, used only for the wording.
 // On the saved plan page, checks (aligned with activities) add the latest weather, the problems and an id
 // that a problem's link moves focus to (feature 012 spec FR-010, FR-011); without them nothing changes. An
-// entry that has started keeps its saved weather and says it was not checked.
+// entry that has started keeps its saved weather and says it was not checked. An entry with problems also shows
+// its alternatives below them (feature 013 spec FR-002).
 export function ScheduledDaySection({
   date,
   activities,
@@ -66,6 +68,12 @@ export function ScheduledDaySection({
                     ))}
                   </ul>
                 </div>
+              )}
+              {check && !check.past && check.problems.length > 0 && (
+                <EntryAlternatives
+                  activityName={activity.activityName}
+                  alternatives={check.alternatives}
+                />
               )}
             </li>
           )

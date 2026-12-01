@@ -137,8 +137,8 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Backend for User Story 1
 
-- [ ] T011 [US1] Create `backend/src/SpekLaiku.Api/Services/PlanAlternative.cs`, `public sealed record PlanAlternative(DateOnly Date, TimeOnly StartTime, TimeOnly EndTime, WeatherSnapshot Weather)`.
-- [ ] T012 [US1] Create `backend/src/SpekLaiku.Api/Services/PlanAlternativeRules.cs`, a static class (research sections 2 and 3, data-model "PlanAlternative"):
+- [x] T011 [US1] Create `backend/src/SpekLaiku.Api/Services/PlanAlternative.cs`, `public sealed record PlanAlternative(DateOnly Date, TimeOnly StartTime, TimeOnly EndTime, WeatherSnapshot Weather)`.
+- [x] T012 [US1] Create `backend/src/SpekLaiku.Api/Services/PlanAlternativeRules.cs`, a static class (research sections 2 and 3, data-model "PlanAlternative"):
   - **`Find(PlanSnapshot snapshot, int index, IReadOnlyList<PlanningDay> days, IReadOnlyList<PlanCheckEntry> current, DateTimeOffset now)`** returns `IReadOnlyList<PlanAlternative>`:
     - **Nothing to offer**: returns `[]` when the entry has started, has no activity (`ActivityOf` is null) or has no problems in `current`.
     - **Candidates**: for each day in `days` and each hour in `day.Hours`, the slot `[hour.Start, hour.Start + DurationHours)`. Skip it when it is the entry's own date and start, or when its end is after the end of the day's last planning hour.
@@ -150,7 +150,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - True only when the moved entry is not past and has no problems, and every other not-past entry's set of `PlanRule` values is a subset of its set in `current`, matched by date, start time and activity name. The moved entry is found by its new date and start.
     - False when the date is not in `days` or the slot does not fit inside the day's planning hours.
   - **Size**: keep the class under 200 lines; split helpers out if needed.
-- [ ] T013 [US1] Extend the check:
+- [x] T013 [US1] Extend the check:
   - **`Services/PlanCheck.cs`**: add `uint Version`.
   - **`Services/PlanCheckEntry.cs`**: add `IReadOnlyList<PlanAlternative> Alternatives`. Past entries and the all-past path get `[]`.
   - **`Services/PlanCheckService.cs`**:
@@ -161,7 +161,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **`DTOs/Responses/PlanCheckEntryResponse.cs`**: add `Alternatives`.
   - **New `DTOs/Responses/PlanAlternativeResponse.cs`**: `(string Date, string StartTime, string EndTime, WeatherSnapshotResponse Weather)`, formatted as the entry fields are.
   - **`Mapping/PlanCheckMappingProfile.cs`**: map the new fields, formatting only.
-- [ ] T014 [US1] Add the backend tests:
+- [x] T014 [US1] Add the backend tests:
   - **Unit, `PlanAlternativeRulesTests.cs`** (new), covering every bullet of plan.md "PlanAlternativeRulesTests":
     - only slots meeting the limits;
     - daylight;
@@ -186,23 +186,31 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ### Frontend for User Story 1
 
-- [ ] T015 [P] [US1] Create `frontend/src/helpers/alternativeText.ts`:
+- [x] T015 [P] [US1] Create `frontend/src/helpers/alternativeText.ts`:
   - `alternativeTimeText(alternative)` → "Sat 21 Nov, 14:00–16:00", reusing the date helpers the schedule uses;
   - the button names `acceptName(activityName, alternative)` → "Accept Kayaking, Sat 21 Nov 14:00–16:00" and `rejectName(...)`;
   - `keepName(activityName)` and `removeName(activityName)`.
 
   Add `tests/alternativeText.test.ts`.
-- [ ] T016 [US1] Create `frontend/src/components/entryAlternatives.tsx` (spec FR-002, FR-006, FR-007, FR-020):
+- [x] T016 [US1] Create `frontend/src/components/entryAlternatives.tsx` (spec FR-002, FR-006, FR-007, FR-020):
   - **Group**: a `role="group"` labelled "Alternatives for <activity>", with a visible "Alternatives" heading text.
   - **Table**: `class="saved-plans alternative-list"`, captioned visually hidden "Alternatives for <activity>", with the columns "Date and time", "Weather" and "Actions". Each row has the date and time as its row header, the weather as `scheduleWeatherText`, and an empty actions cell for now (filled in US2 and US3). On phones each value has a `cell-label`.
   - **No alternative**: "No alternative found for this activity. Keep it or remove it." (the buttons come in US3).
   - **Size**: keep it under about 150 lines.
-- [ ] T017 [US1] In `frontend/src/components/scheduledDaySection.tsx`, render `<EntryAlternatives>` below the "✗ Problem" list when the entry has problems and is not past. Pass the activity name and `check.alternatives`. Update the component comment.
-- [ ] T018 [US1] Add the frontend tests in `frontend/src/tests/planAlternatives.test.tsx` (new), with a check answer that has alternatives:
+- [x] T017 [US1] In `frontend/src/components/scheduledDaySection.tsx`, render `<EntryAlternatives>` below the "✗ Problem" list when the entry has problems and is not past. Pass the activity name and `check.alternatives`. Update the component comment.
+- [x] T018 [US1] Add the frontend tests in `frontend/src/tests/planAlternatives.test.tsx` (new), with a check answer that has alternatives:
   - the group under the entry's problems, with each date and time and its weather;
   - "No alternative found for this activity. Keep it or remove it." when the list is empty;
   - nothing for past entries, entries without problems, a failed check or an all-past plan.
-- [ ] T019 [US1] Run the full checks. All must pass. Record the counts here.
+- [x] T019 [US1] Run the full checks. All must pass. Record the counts here.
+  - Result (2026-12-01): all passing.
+    - **Backend**: build with 0 warnings, **905 unit** (+11) and **566 integration** (+5) tests, format clean.
+    - **Frontend**: lint and `format:check` clean, **107 files and 1609 tests** (+7), build clean.
+    - **Notes**:
+      - The day-building moved into `Services/PlanCheckDays.cs` (every covered plan date, plus the entries' own dates).
+      - The empty answer is built in `PlanCheckService` and mapped to `"empty"`. The page does not show it until T031; a saved plan cannot have zero scheduled activities before Remove exists.
+      - The "Weekend in Kaunas" plan of `PlanDetailsPage.test.tsx` moved to `savedPlansFixtures.ts` as `weekendPlan`, so the new tests reuse it.
+      - `PlanCheckEndpointTests.Body_MatchesTheContract` now lists `version` and `alternatives`.
 
 **Checkpoint**: Alternatives are found and shown. Nothing can change the plan yet. Stop for review.
 

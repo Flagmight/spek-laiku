@@ -8,7 +8,9 @@ namespace SpekLaiku.Api.Services;
 /// service. Everything the check needs comes from the saved plan. The plan is read with <c>AsNoTracking</c> and
 /// never saved, so a check cannot change it. A plan whose activities have all started is not checked, and the
 /// weather service is not asked. Otherwise the forecast comes through the shared cache, at most 30 minutes old.
-/// A weather service failure is not caught here: it reaches <c>ApiExceptionHandler</c>, which answers 503.
+/// A weather service failure is not caught here: it reaches <c>ApiExceptionHandler</c>, which answers 503. Feature
+/// 013 adds the plan's version, the alternatives of each entry with problems, and the empty answer for a plan
+/// without scheduled activities.
 /// </summary>
 public sealed class PlanCheckService(
     SavedPlanService savedPlanService,
@@ -28,6 +30,14 @@ public sealed class PlanCheckService(
         var snapshot = plan.Snapshot;
         var now = forecastPeriod.GetNow();
 
+        // No scheduled activity, for example after the last one was removed: nothing is checked and the weather
+        // service is not asked (feature 013 research section 10).
+        if (snapshot.Schedule.Scheduled.Count == 0)
+        {
+            return PlanCheckResult.Of(new PlanCheck(
+                plan.SavedAtUtc, AllPast: false, ForecastUpdatedAt: null, [], plan.Version, Empty: true));
+        }
+
         // Every activity has started: nothing is checked and the weather service is not asked (spec FR-006, SC-005).
         if (snapshot.Schedule.Scheduled.All(entry => PlanCheckRules.HasStarted(entry, now)))
         {
@@ -35,20 +45,12 @@ public sealed class PlanCheckService(
                 plan.SavedAtUtc,
                 AllPast: true,
                 ForecastUpdatedAt: null,
-                PlanCheckRules.Check(snapshot, [], now)));
+                PlanCheckRules.Check(snapshot, [], now),
+                plan.Version));
         }
 
         var received = await weatherForecastService.GetAsync(snapshot.Setup.Location, cancellationToken);
-
-        // Midnight can pass while the forecast is fetched; a date the answer does not cover has then started, and
-        // its activities are past (research section 8).
-        var dates = snapshot.Schedule.Scheduled
-            .Where(entry => !PlanCheckRules.HasStarted(entry, now))
-            .Select(entry => entry.Date)
-            .Where(date => received.Data.Days.Any(day => day.Date == date))
-            .Distinct()
-            .ToList();
-        var days = PlanningDays.Build(received.Data, dates, now, options.Value);
+        var days = PlanCheckDays.Build(snapshot, received.Data, now, options.Value);
         var entries = PlanCheckRules.Check(snapshot, days, now);
 
         // If that leaves no activity to check, the plan is past as a whole: no forecast was used for it.
@@ -57,6 +59,19 @@ public sealed class PlanCheckService(
             plan.SavedAtUtc,
             allPast,
             allPast ? null : ForecastPeriod.ToLithuanianMinute(received.ReceivedAt),
-            entries));
+            WithAlternatives(snapshot, days, entries, now),
+            plan.Version));
     }
+
+    /// <summary>Each entry with problems gets its alternatives (feature 013 spec FR-002, research section 1).</summary>
+    private static IReadOnlyList<PlanCheckEntry> WithAlternatives(
+        PlanSnapshot snapshot,
+        IReadOnlyList<PlanningDay> days,
+        IReadOnlyList<PlanCheckEntry> entries,
+        DateTimeOffset now) =>
+        entries
+            .Select((entry, index) => entry.Problems.Count == 0
+                ? entry
+                : entry with { Alternatives = PlanAlternativeRules.Find(snapshot, index, days, entries, now) })
+            .ToList();
 }

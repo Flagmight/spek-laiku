@@ -90,7 +90,7 @@ public static class PlanCheckRules
         WeatherSnapshot? weather,
         IReadOnlyList<PlanProblem> problems,
         bool past = false) =>
-        new(entry.Date, entry.StartTime, entry.EndTime, entry.ActivityName, past, weather, problems);
+        new(entry.Date, entry.StartTime, entry.EndTime, entry.ActivityName, past, weather, problems, Alternatives: []);
 
     /// <summary>
     /// The entry's own activity by its stored index, when that index is valid and of the same category. Otherwise,

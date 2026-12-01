@@ -42,7 +42,7 @@ public sealed class PlanCheckMappingTests : IDisposable
             new TimeOnly(14, 5),
             [
                 new PlanCheckEntry(
-                    new DateOnly(2026, 11, 20), new TimeOnly(9, 0), new TimeOnly(11, 0), "Museum", true, null, []),
+                    new DateOnly(2026, 11, 20), new TimeOnly(9, 0), new TimeOnly(11, 0), "Museum", true, null, [], []),
                 new PlanCheckEntry(
                     new DateOnly(2026, 11, 21),
                     new TimeOnly(10, 0),
@@ -53,25 +53,35 @@ public sealed class PlanCheckMappingTests : IDisposable
                     [
                         new PlanProblem(PlanRule.Wind, Time: new TimeOnly(11, 0), Value: 9.0m, Limit: 8.0m),
                         new PlanProblem(PlanRule.Travel, Value: 34.2m, Limit: 30m, FromPlaceName: "Kaunas Castle")
+                    ],
+                    [
+                        new PlanAlternative(
+                            new DateOnly(2026, 11, 22),
+                            new TimeOnly(14, 0),
+                            new TimeOnly(15, 30),
+                            new WeatherSnapshot(7.0m, 0.0m, 5.1m, IsIndoor: false))
                     ])
-            ]);
+            ],
+            Version: 48213);
 
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(mapper.Map<PlanCheckResponse>(check), Web));
         var root = json.RootElement;
 
-        Assert.Equal(["savedAt", "status", "forecastUpdatedAt", "entries"], Keys(root));
+        Assert.Equal(["savedAt", "version", "status", "forecastUpdatedAt", "entries"], Keys(root));
+        Assert.Equal(48213u, root.GetProperty("version").GetUInt32());
         Assert.Equal("2026-11-18T12:05:00+00:00", root.GetProperty("savedAt").GetString());
         Assert.Equal("checked", root.GetProperty("status").GetString());
         Assert.Equal("14:05", root.GetProperty("forecastUpdatedAt").GetString());
 
         var past = root.GetProperty("entries")[0];
         Assert.Equal(
-            ["date", "startTime", "endTime", "activityName", "past", "weather", "problems"],
+            ["date", "startTime", "endTime", "activityName", "past", "weather", "problems", "alternatives"],
             Keys(past));
         Assert.Equal("2026-11-20", past.GetProperty("date").GetString());
         Assert.Equal("09:00", past.GetProperty("startTime").GetString());
         Assert.True(past.GetProperty("past").GetBoolean());
         Assert.Equal(JsonValueKind.Null, past.GetProperty("weather").ValueKind);
+        Assert.Equal(0, past.GetProperty("alternatives").GetArrayLength());
 
         var kayaking = root.GetProperty("entries")[1];
         Assert.Equal(7.2m, kayaking.GetProperty("weather").GetProperty("windMs").GetDecimal());
@@ -89,6 +99,13 @@ public sealed class PlanCheckMappingTests : IDisposable
         Assert.Equal("travel", travel.GetProperty("rule").GetString());
         Assert.Equal(JsonValueKind.Null, travel.GetProperty("time").ValueKind);
         Assert.Equal("Kaunas Castle", travel.GetProperty("fromPlaceName").GetString());
+
+        var alternative = kayaking.GetProperty("alternatives")[0];
+        Assert.Equal(["date", "startTime", "endTime", "weather"], Keys(alternative));
+        Assert.Equal("2026-11-22", alternative.GetProperty("date").GetString());
+        Assert.Equal("14:00", alternative.GetProperty("startTime").GetString());
+        Assert.Equal("15:30", alternative.GetProperty("endTime").GetString());
+        Assert.Equal(5.1m, alternative.GetProperty("weather").GetProperty("windMs").GetDecimal());
     }
 
     [Theory]
@@ -131,12 +148,26 @@ public sealed class PlanCheckMappingTests : IDisposable
     [Fact]
     public void AllPast_MapsToStatusAllPastWithNoForecastTime()
     {
-        var check = new PlanCheck(DateTime.UtcNow, AllPast: true, ForecastUpdatedAt: null, []);
+        var check = new PlanCheck(DateTime.UtcNow, AllPast: true, ForecastUpdatedAt: null, [], Version: 7);
 
         var response = mapper.Map<PlanCheckResponse>(check);
 
         Assert.Equal("allPast", response.Status);
         Assert.Null(response.ForecastUpdatedAt);
+    }
+
+    // Feature 013 research section 10: a plan without scheduled activities.
+    [Fact]
+    public void Empty_MapsToStatusEmptyWithNoForecastTimeAndNoEntries()
+    {
+        var check = new PlanCheck(DateTime.UtcNow, AllPast: false, ForecastUpdatedAt: null, [], Version: 7, Empty: true);
+
+        var response = mapper.Map<PlanCheckResponse>(check);
+
+        Assert.Equal("empty", response.Status);
+        Assert.Null(response.ForecastUpdatedAt);
+        Assert.Empty(response.Entries);
+        Assert.Equal(7u, response.Version);
     }
 
     [Fact]

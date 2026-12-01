@@ -77,7 +77,7 @@ public sealed class PlanCheckEndpointTests : IDisposable
 
         var (_, body) = await SavedPlanSeed.CheckAsync(client, id);
 
-        Assert.Equal(["savedAt", "status", "forecastUpdatedAt", "entries"], Keys(body));
+        Assert.Equal(["savedAt", "version", "status", "forecastUpdatedAt", "entries"], Keys(body));
         Assert.Equal(
             new DateTimeOffset(SavedPlanSeed.SavedAtUtc),
             body.GetProperty("savedAt").GetDateTimeOffset());
@@ -85,7 +85,9 @@ public sealed class PlanCheckEndpointTests : IDisposable
         Assert.Equal("14:20", body.GetProperty("forecastUpdatedAt").GetString());
 
         var entry = Entry(body, 0);
-        Assert.Equal(["date", "startTime", "endTime", "activityName", "past", "weather", "problems"], Keys(entry));
+        Assert.Equal(
+            ["date", "startTime", "endTime", "activityName", "past", "weather", "problems", "alternatives"],
+            Keys(entry));
         Assert.Equal("2026-11-12", entry.GetProperty("date").GetString());
         Assert.Equal("10:00", entry.GetProperty("startTime").GetString());
         Assert.Equal("12:00", entry.GetProperty("endTime").GetString());
