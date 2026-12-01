@@ -16,9 +16,19 @@ namespace SpekLaiku.Api.Controllers;
 [ProducesResponseType(StatusCodes.Status403Forbidden)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
 public sealed class AdminServiceStatusController(
+    ServiceCheckRunner checkRunner,
     ServiceErrorListService errorList,
     IMapper mapper) : ControllerBase
 {
+    // Runs a live check, or waits for the one already running (spec FR-003, FR-007).
+    [HttpGet("service-status")]
+    [ProducesResponseType<ServiceStatusResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<ServiceStatusResponse>> Status(CancellationToken cancellationToken)
+    {
+        var report = await checkRunner.RunAsync(cancellationToken);
+        return mapper.Map<ServiceStatusResponse>(report);
+    }
+
     [HttpGet("service-errors")]
     [ProducesResponseType<ServiceErrorListResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<ServiceErrorListResponse>> RecentErrors(CancellationToken cancellationToken)

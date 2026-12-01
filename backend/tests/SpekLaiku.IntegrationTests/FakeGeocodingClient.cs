@@ -35,6 +35,9 @@ public sealed class FakeGeocodingClient : IGeocodingClient
     /// <summary>A search for <paramref name="text"/> fails like the real client does.</summary>
     public void ScriptFailure(string text, FailureKind kind) => searchFailures[text] = kind;
 
+    /// <summary>A search for this text no longer fails (feature 015: the check's fixed search text is shared).</summary>
+    public void ScriptRecoveryOfSearch(string text) => searchFailures.TryRemove(text, out _);
+
     /// <summary>A lookup of the place's id returns it.</summary>
     public void ScriptPlace(GeocodingPlace place) => places[place.Id] = place;
 

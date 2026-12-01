@@ -24,7 +24,37 @@ public sealed class ServiceStatusMappingProfile : Profile
         CreateMap<ServiceErrorListing, ServiceErrorListResponse>()
             .ForCtorParam(nameof(ServiceErrorListResponse.Total), options => options.MapFrom(source => source.Total))
             .ForCtorParam(nameof(ServiceErrorListResponse.Errors), options => options.MapFrom(source => source.Errors));
+
+        CreateMap<ServiceCheck, ServiceCheckResponse>()
+            .ForCtorParam(nameof(ServiceCheckResponse.Service), options => options.MapFrom(source => CheckedName(source.Service)))
+            .ForCtorParam(nameof(ServiceCheckResponse.Available), options => options.MapFrom(source => source.Available))
+            .ForCtorParam(
+                nameof(ServiceCheckResponse.ResponseTimeMs),
+                options => options.MapFrom(source => WholeMilliseconds(source.ResponseTime)))
+            .ForCtorParam(
+                nameof(ServiceCheckResponse.TimeoutSeconds),
+                options => options.MapFrom(source => (int)source.TimeLimit.TotalSeconds))
+            .ForCtorParam(nameof(ServiceCheckResponse.Failure), options => options.MapFrom(source => Failure(source)));
+
+        CreateMap<ServiceStatusReport, ServiceStatusResponse>()
+            .ForCtorParam(nameof(ServiceStatusResponse.CheckedAt), options => options.MapFrom(source => source.CheckedAt))
+            .ForCtorParam(nameof(ServiceStatusResponse.Services), options => options.MapFrom(source => source.Services));
     }
+
+    public static string CheckedName(CheckedService service) => service switch
+    {
+        CheckedService.Forecast => "forecast",
+        CheckedService.LocationSearch => "locationSearch",
+        CheckedService.MapDataMain => "mapDataMain",
+        CheckedService.MapDataFallback => "mapDataFallback",
+        _ => throw new ArgumentOutOfRangeException(nameof(service), service, null)
+    };
+
+    private static int? WholeMilliseconds(TimeSpan? time) =>
+        time is { } value ? (int)Math.Round(value.TotalMilliseconds) : null;
+
+    private static ServiceFailureResponse? Failure(ServiceCheck check) =>
+        check.Kind is { } kind ? new ServiceFailureResponse(KindName(kind), check.StatusCode) : null;
 
     public static string ServiceName(ExternalService service) => service switch
     {

@@ -158,6 +158,8 @@ public class Program
         // Service status (feature 015): the recorder writes in its own scope, so it can be a singleton.
         builder.Services.AddSingleton<IServiceErrorRecorder, ServiceErrorRecorder>();
         builder.Services.AddScoped<ServiceErrorListService>();
+        builder.Services.AddScoped<ServiceStatusService>();
+        builder.Services.AddSingleton<ServiceCheckRunner>();
 
         var app = builder.Build();
 

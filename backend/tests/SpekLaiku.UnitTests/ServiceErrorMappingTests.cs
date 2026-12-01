@@ -102,5 +102,58 @@ public sealed class ServiceErrorMappingTests : IDisposable
         Assert.Equal(["network", "timeout"], response.Errors.Select(error => error.Kind));
     }
 
+    // The status answer of the live check (contracts/service-status-api.md).
+    [Fact]
+    public void MapsAnAvailableService()
+    {
+        var check = new ServiceCheck(
+            CheckedService.Forecast, true, TimeSpan.FromMilliseconds(412.4), TimeSpan.FromSeconds(4), null, null);
+
+        var response = mapper.Map<ServiceCheckResponse>(check);
+
+        Assert.Equal(new ServiceCheckResponse("forecast", true, 412, 4, null), response);
+    }
+
+    [Fact]
+    public void MapsAnUnavailableServiceWithItsFailure()
+    {
+        var check = new ServiceCheck(
+            CheckedService.MapDataFallback, false, null, TimeSpan.FromSeconds(6), FailureKind.UnexpectedStatus, 502);
+
+        var response = mapper.Map<ServiceCheckResponse>(check);
+
+        Assert.Equal("mapDataFallback", response.Service);
+        Assert.Null(response.ResponseTimeMs);
+        Assert.Equal(6, response.TimeoutSeconds);
+        Assert.Equal(new ServiceFailureResponse("unexpectedStatus", 502), response.Failure);
+    }
+
+    [Theory]
+    [InlineData(CheckedService.Forecast, "forecast")]
+    [InlineData(CheckedService.LocationSearch, "locationSearch")]
+    [InlineData(CheckedService.MapDataMain, "mapDataMain")]
+    [InlineData(CheckedService.MapDataFallback, "mapDataFallback")]
+    public void MapsEachCheckedService(CheckedService service, string expected)
+    {
+        Assert.Equal(expected, ServiceStatusMappingProfile.CheckedName(service));
+    }
+
+    [Fact]
+    public void KeepsTheCheckTimeAndTheOrder()
+    {
+        var checkedAt = new DateTimeOffset(Occurred);
+        var report = new ServiceStatusReport(
+            checkedAt,
+            [
+                new ServiceCheck(CheckedService.Forecast, true, TimeSpan.Zero, TimeSpan.FromSeconds(4), null, null),
+                new ServiceCheck(CheckedService.LocationSearch, true, TimeSpan.Zero, TimeSpan.FromSeconds(5), null, null)
+            ]);
+
+        var response = mapper.Map<ServiceStatusResponse>(report);
+
+        Assert.Equal(checkedAt, response.CheckedAt);
+        Assert.Equal(["forecast", "locationSearch"], response.Services.Select(service => service.Service));
+    }
+
     public void Dispose() => provider.Dispose();
 }
