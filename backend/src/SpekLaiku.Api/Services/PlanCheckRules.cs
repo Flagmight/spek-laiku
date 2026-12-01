@@ -96,7 +96,7 @@ public static class PlanCheckRules
     /// The entry's own activity by its stored index, when that index is valid and of the same category. Otherwise,
     /// for plans saved before feature 012, the first activity of the category (research section 4).
     /// </summary>
-    private static CheckedPlanActivity? ActivityOf(ScheduledActivity entry, IReadOnlyList<CheckedPlanActivity> activities)
+    internal static CheckedPlanActivity? ActivityOf(ScheduledActivity entry, IReadOnlyList<CheckedPlanActivity> activities)
     {
         if (entry.ActivityIndex is { } index
             && index >= 0

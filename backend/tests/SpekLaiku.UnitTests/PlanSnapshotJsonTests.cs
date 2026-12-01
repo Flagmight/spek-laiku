@@ -37,6 +37,7 @@ public sealed class PlanSnapshotJsonTests
         Assert.Contains("\"type\":\"Indoor\"", json);
         Assert.Contains("\"reason\":\"NoPlace\"", json);
         Assert.Contains("\"reason\":\"NoSuitableTime\"", json);
+        Assert.Contains("\"reason\":\"Removed\"", json);
     }
 
     [Fact]
@@ -124,7 +125,8 @@ public sealed class PlanSnapshotJsonTests
                 ],
                 [
                     new UnscheduledActivity("Kayaking", UnscheduledReason.NoPlace),
-                    new UnscheduledActivity("Picnic", UnscheduledReason.NoSuitableTime)
+                    new UnscheduledActivity("Picnic", UnscheduledReason.NoSuitableTime),
+                    new UnscheduledActivity("Bowling", UnscheduledReason.Removed)
                 ],
                 new TravelSummary(30, 0)));
     }

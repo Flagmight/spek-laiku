@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { travelSummaryText, travelText } from "../helpers/scheduleText"
+import {
+  scheduleReasonText,
+  travelSummaryText,
+  travelText,
+} from "../helpers/scheduleText"
 import type { ScheduledActivity, TravelLeg } from "../types/planSchedule"
 
 function trip(distanceKm: number, overLimit = false): TravelLeg {
@@ -97,5 +101,16 @@ describe("travelSummaryText", () => {
         { maxDistanceKm: 5, tripsOverLimit: 3 },
       ),
     ).toBe("✗ 3 trips longer than your 5 km limit.")
+  })
+})
+
+// Why an activity is not scheduled (feature 008 spec FR-006; feature 013 spec FR-013 adds "removed").
+describe("scheduleReasonText", () => {
+  it.each([
+    ["noPlace", "No place found"],
+    ["noSuitableTime", "No suitable time found"],
+    ["removed", "Removed from the schedule"],
+  ] as const)("words %s as %s", (reason, text) => {
+    expect(scheduleReasonText(reason)).toBe(text)
   })
 })

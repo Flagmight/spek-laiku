@@ -35,6 +35,11 @@ public class SavedPlanConfiguration : IEntityTypeConfiguration<SavedPlan>
             .HasColumnType("jsonb")
             .IsRequired();
 
+        // Npgsql maps a uint row version to the xmin system column, so no real column is added and the database
+        // checks it in the UPDATE's WHERE clause: a change that races another one fails (feature 013 research
+        // section 4).
+        builder.Property(plan => plan.Version).IsRowVersion();
+
         builder.HasIndex(plan => new { plan.OwnerId, plan.SavedAtUtc })
             .IsDescending(false, true)
             .HasDatabaseName("IX_SavedPlans_OwnerId_SavedAtUtc");

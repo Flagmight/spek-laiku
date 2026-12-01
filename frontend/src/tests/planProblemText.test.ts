@@ -18,6 +18,7 @@ function entry(overrides: Partial<PlanCheckEntry> = {}): PlanCheckEntry {
     past: false,
     weather: null,
     problems: [],
+    alternatives: [],
     ...overrides,
   }
 }

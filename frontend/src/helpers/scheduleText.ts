@@ -3,13 +3,19 @@ import type {
   ScheduledActivity,
   TravelLeg,
   TravelSummary,
+  UnscheduledReason,
   WeatherSnapshot,
 } from "../types/planSchedule"
 
-export function scheduleReasonText(
-  reason: "noPlace" | "noSuitableTime",
-): string {
-  return reason === "noPlace" ? "No place found" : "No suitable time found"
+export function scheduleReasonText(reason: UnscheduledReason): string {
+  switch (reason) {
+    case "noPlace":
+      return "No place found"
+    case "noSuitableTime":
+      return "No suitable time found"
+    case "removed":
+      return "Removed from the schedule"
+  }
 }
 
 export function scheduleWeatherText(weather: WeatherSnapshot): string {

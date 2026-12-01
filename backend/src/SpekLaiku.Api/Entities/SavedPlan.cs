@@ -33,4 +33,10 @@ public class SavedPlan
     public Guid? GeneratedScheduleId { get; set; }
 
     public PlanSnapshot Snapshot { get; set; } = null!;
+
+    /// <summary>
+    /// PostgreSQL's <c>xmin</c>, changed by every update of the row: a move, a remove, Save changes or Rename. The
+    /// plan check returns it, and a change sent with an older value is refused (feature 013 research section 4).
+    /// </summary>
+    public uint Version { get; set; }
 }

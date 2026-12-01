@@ -37,9 +37,13 @@ export interface ScheduledActivity {
   travel: TravelLeg | null // null for the first activity of its date
 }
 
+// Why an activity is not in the schedule; "removed" when its owner removed it from a saved plan (feature 013
+// spec FR-013).
+export type UnscheduledReason = "noPlace" | "noSuitableTime" | "removed"
+
 export interface UnscheduledActivity {
   activityName: string
-  reason: "noPlace" | "noSuitableTime"
+  reason: UnscheduledReason
 }
 
 export interface PlanSchedule {

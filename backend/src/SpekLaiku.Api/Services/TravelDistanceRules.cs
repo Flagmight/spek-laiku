@@ -39,6 +39,40 @@ public static class TravelDistanceRules
     }
 
     /// <summary>
+    /// The trips of a schedule whose places are already chosen, after an activity was moved or removed (feature 013
+    /// research section 5). Each date is walked in start-time order: the first activity has no trip and every later
+    /// one gets the trip from the previous activity's place, rounded and flagged as in <see cref="Apply"/>. Places,
+    /// dates, times and weather are never changed. The result is in date and start-time order.
+    /// </summary>
+    public static (IReadOnlyList<ScheduledActivity> Scheduled, TravelSummary Summary) Remeasure(
+        IReadOnlyList<ScheduledActivity> scheduled,
+        int maxDistanceKm)
+    {
+        var result = new List<ScheduledActivity>(scheduled.Count);
+        foreach (var day in scheduled.GroupBy(activity => activity.Date).OrderBy(group => group.Key))
+        {
+            ScheduledActivity? previous = null;
+            foreach (var activity in day.OrderBy(activity => activity.StartTime))
+            {
+                var current = previous is null
+                    ? activity with { Travel = null }
+                    : activity with { Travel = Trip(previous.Place, activity.Place, maxDistanceKm) };
+                result.Add(current);
+                previous = current;
+            }
+        }
+
+        var tripsOverLimit = result.Count(activity => activity.Travel?.OverLimit == true);
+        return (result, new TravelSummary(maxDistanceKm, tripsOverLimit));
+    }
+
+    private static TravelLeg Trip(NearbyPlace from, NearbyPlace to, int maxDistanceKm)
+    {
+        var distanceKm = DistanceKm(from, to);
+        return new TravelLeg(from.Name, distanceKm, distanceKm > maxDistanceKm);
+    }
+
+    /// <summary>
     /// The first listed place within the maximum from <paramref name="from"/>, else the nearest (spec FR-004,
     /// FR-005), with the trip to it. Each candidate's distance is worked out once.
     /// </summary>

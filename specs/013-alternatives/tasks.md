@@ -54,16 +54,20 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm the branch `013-alternatives` is based on the current `origin/main` (`2793cef`, PR #24):
+- [x] T001 Confirm the branch `013-alternatives` is based on the current `origin/main` (`2793cef`, PR #24):
   - run `git fetch`, `git log origin/main..HEAD` and `git log HEAD..origin/main`;
   - check `git status`, which should show only `specs/013-alternatives/` and `.specify/feature.json`.
 
   Record the result here.
-- [ ] T002 Run the baseline checks one at a time in the foreground and record the counts here for T040:
+  - Result (2026-12-01): the branch is one commit ahead of `origin/main` (`2793cef`, PR #24), the spec commit `69e9ca8` made at the user's request, and none behind. `git status` is clean.
+- [x] T002 Run the baseline checks one at a time in the foreground and record the counts here for T040:
   - from the repository root: `dotnet build SpekLaiku.slnx`, `dotnet test SpekLaiku.slnx` and `dotnet format SpekLaiku.slnx --verify-no-changes`;
   - from `frontend/`: `npm run lint`, `npm run format:check`, `npm test` and `npm run build`.
 
   The expected numbers, from feature 015: 878 unit, 561 integration, 105 frontend files and 1599 tests.
+  - Result (2026-12-01): all passing.
+    - **Backend**: build with 0 warnings; **878 unit** and **561 integration** tests; format clean.
+    - **Frontend**: lint and `format:check` clean; **105 files and 1599 tests**; build clean.
 
 **Checkpoint**: The branch is current and all checks are green.
 
@@ -73,29 +77,30 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 **Purpose**: The building blocks every story uses. After this phase nothing on the page changes.
 
-- [ ] T003 Add the plan's version (research section 4, data-model "SavedPlan"):
+- [x] T003 Add the plan's version (research section 4, data-model "SavedPlan"):
   - **`backend/src/SpekLaiku.Api/Entities/SavedPlan.cs`**: add `public uint Version { get; set; }`, with a comment that it is PostgreSQL's `xmin`, changed by every update.
   - **`backend/src/SpekLaiku.Api/Data/SavedPlanConfiguration.cs`**: add `builder.Property(plan => plan.Version).IsRowVersion();`, with the same comment as in `ActivityCategoryConfiguration.cs`.
-- [ ] T004 Add the migration from the repository root: `dotnet ef migrations add AddSavedPlanVersion --project .\backend\src\SpekLaiku.Api`.
+- [x] T004 Add the migration from the repository root: `dotnet ef migrations add AddSavedPlanVersion --project .\backend\src\SpekLaiku.Api`.
   - Inspect the generated `Up`/`Down`. They should not create a real column (Npgsql treats `xmin` as a system column).
   - If they do add an `xmin` column, compare with `20261103124223_AddActivityCategories.cs` and record what was done and why.
   - Do not edit earlier migrations.
-- [ ] T005 Add the reason `Removed` (data-model "UnscheduledReason"):
+  - Result (2026-12-01): `20261201131323_AddSavedPlanVersion`. The generated `Up` calls `AddColumn<uint>("xmin", type: "xid", rowVersion: true)`, but `dotnet ef migrations script AddServiceErrors AddSavedPlanVersion` shows that Npgsql writes no column SQL for it: the script only inserts the history row. So the migration adds no real column. The three generated files were converted to LF line endings (repository `.gitattributes`); their content is unchanged.
+- [x] T005 Add the reason `Removed` (data-model "UnscheduledReason"):
   - **`backend/src/SpekLaiku.Api/Services/UnscheduledReason.cs`**: add `Removed` last.
   - **`backend/src/SpekLaiku.Api/Mapping/PlanScheduleMappingProfile.cs`**: map the reason with a `switch` (`NoPlace` → `"noPlace"`, `NoSuitableTime` → `"noSuitableTime"`, `Removed` → `"removed"`) instead of the two-way conditional.
   - **Frontend, `frontend/src/types/planSchedule.ts`**: the unscheduled reason type gains `"removed"`.
   - **Frontend, `frontend/src/helpers/scheduleText.ts`**: the reason text gives "Removed from the schedule".
   - **Check the frontend**: search for other places that switch on the reason (`grep -rn "noSuitableTime" frontend/src`) and handle `"removed"` there.
-- [ ] T006 Add `Remeasure` to `backend/src/SpekLaiku.Api/Services/TravelDistanceRules.cs` (research section 5):
+- [x] T006 Add `Remeasure` to `backend/src/SpekLaiku.Api/Services/TravelDistanceRules.cs` (research section 5):
   - **Signature**: `public static (IReadOnlyList<ScheduledActivity> Scheduled, TravelSummary Summary) Remeasure(IReadOnlyList<ScheduledActivity> scheduled, int maxDistanceKm)`.
   - **Behaviour**: per date in start-time order, the first entry gets `Travel = null`; each later one gets `TravelLeg(previous.Place.Name, distance, distance > maxDistanceKm)`, with the distance from the existing private `DistanceKm`. Places are never changed. `TripsOverLimit` is recounted.
   - **Result order**: dates ascending, then start time.
   - **Size**: keep the class under 200 lines.
-- [ ] T007 Create `backend/src/SpekLaiku.Api/Services/PlanScheduleChanges.cs`, a static class (data-model "PlanScheduleChanges"):
+- [x] T007 Create `backend/src/SpekLaiku.Api/Services/PlanScheduleChanges.cs`, a static class (data-model "PlanScheduleChanges"):
   - **`Move(PlanSnapshot snapshot, int index, DateOnly date, TimeOnly start, WeatherSnapshot weather)`**: returns a new snapshot. The entry at `index` gets the new `Date`, `StartTime`, `EndTime = start.AddHours((double)activity.DurationHours)` and `Weather`, keeping `Place`, `CategoryId`, `ActivityName` and `ActivityIndex`. Every other entry is unchanged. Then `Remeasure` with `snapshot.Schedule.Travel.MaxDistanceKm`. `Unscheduled`, `Setup` and `Activities` are kept.
   - **`Remove(PlanSnapshot snapshot, int index)`**: takes the entry out and appends `new UnscheduledActivity(entry.ActivityName, UnscheduledReason.Removed)`, then calls `Remeasure`.
   - **The entry's activity**: found as `PlanCheckRules.ActivityOf` finds it. Make that method `internal` and reuse it; do not copy it.
-- [ ] T008 [P] Add the unit tests in `backend/tests/SpekLaiku.UnitTests/`:
+- [x] T008 [P] Add the unit tests in `backend/tests/SpekLaiku.UnitTests/`:
   - **`TravelDistanceRulesTests.cs`** (`Remeasure`):
     - places kept;
     - the first entry of a date has no trip;
@@ -109,12 +114,16 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - `Setup` and `Activities` are the same instances.
   - **`PlanSnapshotJsonTests.cs`**: `Removed` round-trips by name; JSON without it still reads.
   - **`PlanScheduleMappingTests.cs`**: the three reason strings.
-- [ ] T009 [P] Frontend foundation in `frontend/src/types/planCheck.ts`:
+- [x] T009 [P] Frontend foundation in `frontend/src/types/planCheck.ts`:
   - `PlanCheck.version: number`;
   - `PlanCheckEntry.alternatives: PlanAlternative[]`, with `PlanAlternative = { date: string; startTime: string; endTime: string; weather: WeatherSnapshot }`.
 
   Update the fixtures and tests that build a `PlanCheck` (`grep -rln "forecastUpdatedAt" frontend/src/tests`) to include `version` and `alternatives: []`, keeping every assertion. Update `scheduleText.test.ts` for "Removed from the schedule".
-- [ ] T010 Run the backend build and tests, `dotnet format --verify-no-changes`, and the frontend lint, `format:check`, tests and build. All must pass. Record the counts here.
+- [x] T010 Run the backend build and tests, `dotnet format --verify-no-changes`, and the frontend lint, `format:check`, tests and build. All must pass. Record the counts here.
+  - Result (2026-12-01): all passing.
+    - **Backend**: build with 0 warnings, **894 unit** (+16) and **561 integration** tests, format clean.
+    - **Frontend**: lint and `format:check` clean, **105 files and 1602 tests** (+3), build clean.
+    - **Notes**: `PlanCheckRules.ActivityOf` is now `internal` and reused by `PlanScheduleChanges`. The unit test helpers of `PlanCheckRulesTests` moved to `PlanSnapshotBuilder.cs`; the tests are unchanged. The shared snapshot of `PlanSnapshotJsonTests` gained a removed activity, so `SavedPlanMappingTests` now also checks the three reason names.
 
 **Checkpoint**: The version exists, snapshots can be changed and measured again, and nothing visible has changed. Stop for review.
 

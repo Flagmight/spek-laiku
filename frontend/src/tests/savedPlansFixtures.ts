@@ -144,6 +144,7 @@ export function planCheckWith(
 ): PlanCheck {
   return {
     savedAt: plan.savedAt,
+    version: 1,
     status: "checked",
     forecastUpdatedAt: "14:05",
     entries: plan.scheduled.map((activity, index) => ({
@@ -154,6 +155,7 @@ export function planCheckWith(
       past: false,
       weather: activity.weather,
       problems: [],
+      alternatives: [],
       ...entries[index],
     })),
   }

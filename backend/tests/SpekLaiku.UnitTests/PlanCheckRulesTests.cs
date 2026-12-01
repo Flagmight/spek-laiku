@@ -280,30 +280,13 @@ public sealed class PlanCheckRulesTests
     }
 
     private static ScheduledActivity Entry(int? activityIndex, CheckedPlanActivity activity, DateOnly date, int startHour) =>
-        new(
-            activity.CategoryId,
-            activity.Name,
-            date,
-            new TimeOnly(startHour, 0),
-            new TimeOnly(startHour + 2, 0),
-            new NearbyPlace($"{activity.Name} place", 54.9, 23.9, 1.0m, null, "node/1"),
-            new WeatherSnapshot(1m, 0m, 1m, IsIndoor: false),
-            ActivityIndex: activityIndex);
+        PlanSnapshotBuilder.Entry(activityIndex, activity, date, startHour);
 
     private static PlanSnapshot Snapshot(IReadOnlyList<CheckedPlanActivity> activities, params ScheduledActivity[] scheduled) =>
-        new(
-            new CheckedPlanSetup(new PlaceLocation(1, "Kaunas", "Kaunas County", 54.9, 23.9), [Date, OtherDate], 30),
-            activities,
-            new PlanSchedule(scheduled, [], new TravelSummary(30, 0)));
+        PlanSnapshotBuilder.Snapshot([Date, OtherDate], activities, scheduled);
 
     private static PlanningHour Hour(int start, decimal temperature = 10m, decimal rain = 0m, decimal wind = 3m) =>
-        new(new TimeOnly(start, 0), new TimeOnly(start + 1, 0), temperature, rain, wind, Daylight: true);
+        PlanSnapshotBuilder.Hour(start, temperature, rain, wind);
 
-    // A date with calm hours from 06:00 to 22:00, unless other hours are given.
-    private static PlanningDay Day(DateOnly date, params PlanningHour[] hours) =>
-        new(
-            date,
-            new TimeOnly(7, 30),
-            new TimeOnly(16, 30),
-            hours.Length > 0 ? hours : [.. Enumerable.Range(6, 16).Select(hour => Hour(hour))]);
+    private static PlanningDay Day(DateOnly date, params PlanningHour[] hours) => PlanSnapshotBuilder.Day(date, hours);
 }

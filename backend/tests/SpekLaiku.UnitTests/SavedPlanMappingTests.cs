@@ -79,7 +79,9 @@ public sealed class SavedPlanMappingTests : IDisposable
         Assert.Equal(plan.Snapshot.Setup.Dates, response.Dates);
         Assert.Equal(30, response.MaxTravelDistanceKm);
         Assert.Equal(["Cycling", "Museum"], response.Scheduled.Select(activity => activity.ActivityName));
-        Assert.Equal(["Kayaking", "Picnic"], response.Unscheduled.Select(activity => activity.ActivityName));
+        Assert.Equal(
+            [("Kayaking", "noPlace"), ("Picnic", "noSuitableTime"), ("Bowling", "removed")],
+            response.Unscheduled.Select(activity => (activity.ActivityName, activity.Reason)));
         Assert.Equal(new TravelSummaryResponse(30, 0), response.Travel);
     }
 
