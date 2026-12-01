@@ -187,6 +187,42 @@ public sealed class PlanAlternativesEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, status);
     }
 
+    // --- Remove from schedule (User Story 3) ---
+
+    [Fact]
+    public async Task Remove_ListsTheActivityAsRemoved_AndMeasuresTheNextTripAgain_WithoutAskingTheWeatherService()
+    {
+        var (client, location, id) = await KayakingAndPicnicPlanAsync();
+        factory.Forecast.ScriptFailure(location.Latitude, location.Longitude, FailureKind.Network);
+        var version = (await seed.StoredAsync(id)).Version;
+        var callsBefore = factory.Forecast.Calls;
+
+        var (status, body) = await SavedPlanSeed.RemoveAsync(client, id, 0, version);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(ScheduleScenario.Now, body.GetProperty("savedAt").GetDateTimeOffset());
+        var scheduled = Assert.Single(body.GetProperty("scheduled").EnumerateArray());
+        Assert.Equal("Picnic", scheduled.GetProperty("activityName").GetString());
+        Assert.Equal(JsonValueKind.Null, scheduled.GetProperty("travel").ValueKind);
+        var removed = body.GetProperty("unscheduled").EnumerateArray().Last();
+        Assert.Equal("Kayaking", removed.GetProperty("activityName").GetString());
+        Assert.Equal("removed", removed.GetProperty("reason").GetString());
+        Assert.Equal(callsBefore, factory.Forecast.Calls);
+    }
+
+    [Fact]
+    public async Task RemovingTheLastScheduledActivity_LeavesAnEmptyPlan()
+    {
+        var (client, _, id) = await KayakingPlanAsync();
+        var version = (await seed.StoredAsync(id)).Version;
+
+        var (status, _) = await SavedPlanSeed.RemoveAsync(client, id, 0, version);
+        var (_, check) = await SavedPlanSeed.CheckAsync(client, id);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("empty", check.GetProperty("status").GetString());
+    }
+
     // Kayaking 10:00 to 12:00 and Picnic 13:00 to 15:00 on 12 Nov, both needing daylight; dates 12 and 13 Nov.
     private async Task<(HttpClient Client, PlaceLocation Location, Guid Id)> KayakingAndPicnicPlanAsync()
     {

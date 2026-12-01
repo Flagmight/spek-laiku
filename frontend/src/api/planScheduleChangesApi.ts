@@ -1,3 +1,4 @@
+import type { PlanAlternative } from "../types/planCheck"
 import type { SavedPlan } from "../types/savedPlan"
 import { ApiError, apiFetch } from "./apiClient"
 import { failedService } from "./planStepAnswer"
@@ -27,6 +28,53 @@ export function movePlanEntry(
   signal?: AbortSignal,
 ): Promise<PlanScheduleChangeAnswer> {
   return postChange(planId, entryIndex, "move", request, signal)
+}
+
+// Takes one scheduled entry out of a saved plan's schedule, listed as removed (feature 013 spec FR-013). It needs no
+// forecast.
+export function removePlanEntry(
+  planId: string,
+  entryIndex: number,
+  request: { version: number },
+  signal?: AbortSignal,
+): Promise<PlanScheduleChangeAnswer> {
+  return postChange(planId, entryIndex, "remove", request, signal)
+}
+
+// One change to a saved plan's schedule: moving an entry to an alternative, or removing it. The version is the one
+// the plan's check returned.
+export type PlanScheduleChangeRequest =
+  | {
+      kind: "move"
+      planId: string
+      entryIndex: number
+      version: number
+      alternative: PlanAlternative
+    }
+  | { kind: "remove"; planId: string; entryIndex: number; version: number }
+
+// Sends a move or a remove.
+export function sendPlanScheduleChange(
+  request: PlanScheduleChangeRequest,
+  signal?: AbortSignal,
+): Promise<PlanScheduleChangeAnswer> {
+  return request.kind === "move"
+    ? movePlanEntry(
+        request.planId,
+        request.entryIndex,
+        {
+          version: request.version,
+          date: request.alternative.date,
+          startTime: request.alternative.startTime,
+        },
+        signal,
+      )
+    : removePlanEntry(
+        request.planId,
+        request.entryIndex,
+        { version: request.version },
+        signal,
+      )
 }
 
 // Sends one change and reads its answer. A 409 says why by its code; a 503 counts as the weather service only when

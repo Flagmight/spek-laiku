@@ -2,6 +2,7 @@ import type { MouseEvent } from "react"
 import { formatErrorMessage } from "../helpers/formatErrorMessage"
 import {
   allPastText,
+  emptyPlanText,
   checkingText,
   noProblemsText,
   planCheckSummaryText,
@@ -39,6 +40,8 @@ export function PlanCheckSection({ checked }: { checked: PlanCheck | null }) {
   let message = ""
   if (status === "checking") {
     message = checkingText
+  } else if (status === "empty" && checked) {
+    message = emptyPlanText
   } else if (status === "allPast" && checked) {
     message = allPastText
   } else if (checked) {

@@ -1,6 +1,9 @@
 import { create } from "zustand"
-import { movePlanEntry } from "../api/planScheduleChangesApi"
-import type { PlanScheduleChangeAnswer } from "../api/planScheduleChangesApi"
+import { sendPlanScheduleChange } from "../api/planScheduleChangesApi"
+import type {
+  PlanScheduleChangeAnswer,
+  PlanScheduleChangeRequest,
+} from "../api/planScheduleChangesApi"
 import { startTimeout } from "../helpers/timedRequest"
 import type { PlanAlternative } from "../types/planCheck"
 import { useCurrentUserStore } from "./useCurrentUserStore"
@@ -17,33 +20,27 @@ export type PlanAlternativesStatus =
   | "tooManyRequests"
   | "serverError"
 
-// Where focus goes once the changed plan is shown again: the moved entry (feature 013 spec FR-019).
-export interface FocusTarget {
-  date: string
-  startTime: string
-}
+// Where focus goes once the changed plan is shown again: the moved entry, or after a removal the unscheduled
+// activities heading (feature 013 spec FR-019).
+export type FocusTarget = { date: string; startTime: string } | "unscheduled"
 
-interface MoveRequest {
-  planId: string
-  entryIndex: number
-  version: number
-  alternative: PlanAlternative
-}
-
-// Changes to the open saved plan with its alternatives (feature 013 data-model.md "usePlanAlternativesStore"). One
-// change at a time (spec FR-015). The plan's id and version come from the current check, so a change is always
-// made to the version that was checked. After every change, and after a refusal that means the plan or the
-// forecast moved on, the plan is checked again (spec FR-009, FR-010, FR-014). Never kept: the plan page resets it.
+// Changes to the open saved plan with its alternatives (feature 013 data-model.md "usePlanAlternativesStore"): Accept
+// moves an entry and Remove from schedule removes it, each saved at once; Reject only hides an alternative. One
+// change at a time (spec FR-015). The plan's id and version come from the current check, so a change is always made
+// to the version that was checked. After every change, and after a refusal that means the plan or the forecast moved
+// on, the plan is checked again (spec FR-009, FR-010, FR-014). Never kept: the plan page resets it.
 export interface PlanAlternativesState {
   status: PlanAlternativesStatus
   // The last change, for Retry after a service or server error.
-  lastRequest: MoveRequest | null
+  lastRequest: PlanScheduleChangeRequest | null
   // The alternatives rejected since the last check, by alternativeKey (spec FR-011).
   rejected: string[]
   focusTarget: FocusTarget | null
   controller: AbortController | null
-  // Does nothing while a change is being applied or without a current check.
+  // Move and remove do nothing while a change is being applied or without a current check.
   move: (entryIndex: number, alternative: PlanAlternative) => Promise<void>
+  remove: (entryIndex: number) => Promise<void>
+  reject: (key: string) => void
   retry: () => Promise<void>
   clearFocusTarget: () => void
   reset: () => void
@@ -68,11 +65,26 @@ export function alternativeKey(
   return `${entryIndex}-${alternative.date}-${alternative.startTime}`
 }
 
+function focusAfter(request: PlanScheduleChangeRequest): FocusTarget {
+  return request.kind === "move"
+    ? {
+        date: request.alternative.date,
+        startTime: request.alternative.startTime,
+      }
+    : "unscheduled"
+}
+
+// The checked plan a change is made to: its id and the version the check returned.
+function checkedPlan() {
+  const { planId, result } = usePlanCheckStore.getState()
+  return planId && result ? { planId, version: result.version } : null
+}
+
 export const usePlanAlternativesStore = create<PlanAlternativesState>()((
   set,
   get,
 ) => {
-  async function send(request: MoveRequest) {
+  async function send(request: PlanScheduleChangeRequest) {
     if (get().status === "applying") {
       return
     }
@@ -82,16 +94,7 @@ export const usePlanAlternativesStore = create<PlanAlternativesState>()((
     const clearTimer = startTimeout(abort)
     let answer: PlanScheduleChangeAnswer | null = null
     try {
-      answer = await movePlanEntry(
-        request.planId,
-        request.entryIndex,
-        {
-          version: request.version,
-          date: request.alternative.date,
-          startTime: request.alternative.startTime,
-        },
-        abort.signal,
-      )
+      answer = await sendPlanScheduleChange(request, abort.signal)
     } catch {
       // A 400, a 5xx, a network error, the timeout or an abort: answer stays null, which is a server error.
     } finally {
@@ -108,7 +111,7 @@ export const usePlanAlternativesStore = create<PlanAlternativesState>()((
   }
 
   function settle(
-    request: MoveRequest,
+    request: PlanScheduleChangeRequest,
     answer: PlanScheduleChangeAnswer | null,
   ) {
     const checkAgain = () =>
@@ -119,13 +122,7 @@ export const usePlanAlternativesStore = create<PlanAlternativesState>()((
         // The check starts first, so the page never shows the old check on the new plan.
         checkAgain()
         useSavedPlanStore.getState().replace(answer.plan)
-        set({
-          status: "applied",
-          focusTarget: {
-            date: request.alternative.date,
-            startTime: request.alternative.startTime,
-          },
-        })
+        set({ status: "applied", focusTarget: focusAfter(request) })
         return
       case "noLongerFits":
         set({ status: "noLongerFits" })
@@ -159,13 +156,18 @@ export const usePlanAlternativesStore = create<PlanAlternativesState>()((
   return {
     ...initialPlanAlternativesState,
     move: async (entryIndex, alternative) => {
-      const { planId, result } = usePlanCheckStore.getState()
-      if (!planId || !result) {
-        return
+      const checked = checkedPlan()
+      if (checked) {
+        await send({ kind: "move", ...checked, entryIndex, alternative })
       }
-
-      await send({ planId, entryIndex, version: result.version, alternative })
     },
+    remove: async (entryIndex) => {
+      const checked = checkedPlan()
+      if (checked) {
+        await send({ kind: "remove", ...checked, entryIndex })
+      }
+    },
+    reject: (key) => set((state) => ({ rejected: [...state.rejected, key] })),
     retry: async () => {
       const { lastRequest } = get()
       if (lastRequest) {

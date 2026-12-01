@@ -182,6 +182,65 @@ public sealed class PlanScheduleChangeConflictTests : IDisposable
         Assert.Equal(stored, await seed.StoredAsync(id));
     }
 
+    // --- Remove from schedule ---
+
+    [Fact]
+    public async Task Remove_WithAnOlderVersion_IsRefusedAsPlanChanged()
+    {
+        var (client, _, id) = await WindyKayakingPlanAsync();
+        var stored = await seed.StoredAsync(id);
+
+        var (status, body) = await SavedPlanSeed.RemoveAsync(client, id, 0, stored.Version + 1);
+
+        AssertConflict(status, body, "planChanged", "This plan was changed since it was checked. It is checked again now.");
+        Assert.Equal(stored, await seed.StoredAsync(id));
+    }
+
+    [Fact]
+    public async Task Remove_OfAnEntryThatHasStarted_IsRefused()
+    {
+        var (client, _, id) = await WindyKayakingPlanAsync();
+        var stored = await seed.StoredAsync(id);
+        factory.Clock.UtcNow = new DateTimeOffset(2026, 11, 12, 8, 30, 0, TimeSpan.Zero);
+
+        var (status, body) = await SavedPlanSeed.RemoveAsync(client, id, 0, stored.Version);
+
+        AssertConflict(status, body, "noLongerFits", "This alternative no longer fits the forecast. Choose another.");
+        Assert.Equal(stored, await seed.StoredAsync(id));
+    }
+
+    [Fact]
+    public async Task Remove_OutsideTheSchedule_OrWithoutAVersion_IsAValidationError()
+    {
+        var (client, _, id) = await WindyKayakingPlanAsync();
+        var stored = await seed.StoredAsync(id);
+
+        var (outside, outsideBody) = await SavedPlanSeed.RemoveAsync(client, id, 3, stored.Version);
+        var (missing, missingBody) = await SavedPlanSeed.RemoveAsync(client, id, 0, null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, outside);
+        Assert.True(outsideBody.GetProperty("errors").TryGetProperty("entryIndex", out _));
+        Assert.Equal(HttpStatusCode.BadRequest, missing);
+        Assert.True(missingBody.GetProperty("errors").TryGetProperty("version", out _));
+        Assert.Equal(stored, await seed.StoredAsync(id));
+    }
+
+    [Fact]
+    public async Task TheRequestLimit_RefusesTheNextRemove()
+    {
+        var user = await factory.CreateUserAsync();
+        var id = await InsertKayakingAsync(user.Id, SavedPlanSeed.NewLocation());
+        await using var host = CreateHost(new FakeForecastClient(), permitLimit: "1");
+        using var client = await SignedInClientAsync(host, user.Email!);
+        var stored = await seed.StoredAsync(id);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SavedPlanSeed.RemoveAsync(client, id, 5, stored.Version)).Status);
+        var (status, _) = await SavedPlanSeed.RemoveAsync(client, id, 0, stored.Version);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, status);
+        Assert.Equal(stored, await seed.StoredAsync(id));
+    }
+
     private static void AssertConflict(HttpStatusCode status, JsonElement body, string code, string detail)
     {
         Assert.Equal(HttpStatusCode.Conflict, status);

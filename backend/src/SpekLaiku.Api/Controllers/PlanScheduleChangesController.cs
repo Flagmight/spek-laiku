@@ -43,6 +43,16 @@ public sealed class PlanScheduleChangesController(
         ToActionResult(await changeService.MoveAsync(
             userManager.GetUserId(User)!, id, entryIndex, request, cancellationToken));
 
+    // Takes the entry out of the schedule and lists it as removed; needs no forecast (spec FR-013).
+    [HttpPost("remove")]
+    public async Task<ActionResult> Remove(
+        Guid id,
+        int entryIndex,
+        RemovePlanEntryRequest request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await changeService.RemoveAsync(
+            userManager.GetUserId(User)!, id, entryIndex, request, cancellationToken));
+
     private ActionResult ToActionResult(PlanScheduleChangeResult result) =>
         result.Outcome switch
         {

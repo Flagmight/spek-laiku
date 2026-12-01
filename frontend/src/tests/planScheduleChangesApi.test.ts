@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { ApiError } from "../api/apiClient"
-import { movePlanEntry } from "../api/planScheduleChangesApi"
+import { movePlanEntry, removePlanEntry } from "../api/planScheduleChangesApi"
 import { jsonResponse, routeFetch } from "./renderApp"
 import { savedPlanId, weekendPlan } from "./savedPlansFixtures"
 
@@ -59,5 +59,20 @@ describe("movePlanEntry", () => {
     await expect(movePlanEntry(savedPlanId, 1, request)).rejects.toEqual(
       new ApiError(status),
     )
+  })
+})
+
+describe("removePlanEntry", () => {
+  it("posts the version to the entry's remove address and returns the plan on 200", async () => {
+    const removeRoute = `POST /api/plans/${savedPlanId}/schedule/2/remove`
+    const { requests } = routeFetch({
+      [removeRoute]: () => jsonResponse(200, weekendPlan),
+    })
+
+    expect(await removePlanEntry(savedPlanId, 2, { version: 7 })).toEqual({
+      kind: "changed",
+      plan: weekendPlan,
+    })
+    expect(requests[0].body).toEqual({ version: 7 })
   })
 })

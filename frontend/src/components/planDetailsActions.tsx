@@ -62,7 +62,7 @@ export function PlanDetailsActions({
     <>
       <p className="plan-actions">
         <EditPlanButton plan={plan} />{" "}
-        {checkStatus !== "allPast" && (
+        {checkStatus !== "allPast" && checkStatus !== "empty" && (
           <>
             <button
               type="button"

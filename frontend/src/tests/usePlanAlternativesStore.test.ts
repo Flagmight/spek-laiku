@@ -207,4 +207,48 @@ describe("usePlanAlternativesStore", () => {
 
     expect(store().rejected).toEqual([])
   })
+
+  it("removes the entry with the checked version and moves focus to the unscheduled activities", async () => {
+    checked()
+    const removeRoute = `POST /api/plans/${savedPlanId}/schedule/0/remove`
+    const { requests } = routeFetch({
+      "GET /api/auth/me": () => jsonResponse(200, signedInUser()),
+      [checkRoute]: () => new Promise<Response>(() => {}),
+      [removeRoute]: () => jsonResponse(200, movedPlan),
+    })
+
+    await store().remove(0)
+
+    expect(sent(requests, removeRoute)[0]!.body).toEqual({ version: 1 })
+    expect(store().status).toBe("applied")
+    expect(store().focusTarget).toBe("unscheduled")
+    expect(sent(requests, checkRoute)).toHaveLength(1)
+  })
+
+  it("keeps the plan when a remove fails, and Retry removes it", async () => {
+    checked()
+    const removeRoute = `POST /api/plans/${savedPlanId}/schedule/0/remove`
+    let answers = 0
+    const { requests } = routeFetch({
+      "GET /api/auth/me": () => jsonResponse(200, signedInUser()),
+      [checkRoute]: () => new Promise<Response>(() => {}),
+      [removeRoute]: () =>
+        ++answers === 1 ? jsonResponse(500, {}) : jsonResponse(200, movedPlan),
+    })
+
+    await store().remove(0)
+    expect(store().status).toBe("serverError")
+    expect(useSavedPlanStore.getState().plan).toEqual(weekendPlan)
+
+    await store().retry()
+
+    expect(sent(requests, removeRoute)).toHaveLength(2)
+    expect(store().status).toBe("applied")
+  })
+
+  it("records each rejected alternative", () => {
+    store().reject(alternativeKey(0, morning))
+
+    expect(store().rejected).toEqual(["0-2026-11-21-07:00"])
+  })
 })

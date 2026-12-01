@@ -8,11 +8,12 @@ using SpekLaiku.Api.Entities;
 namespace SpekLaiku.Api.Services;
 
 /// <summary>
-/// Moving a scheduled entry of a saved plan to an alternative, by its owner only (feature 013 spec FR-001, FR-008 to
-/// FR-010; contracts/plan-alternatives-api.md "Server checks"). The owner is checked first, so a refused request never
-/// reaches the weather service. The plan's version must still be the one the check returned, and the slot is checked
-/// again against the saved plan and the latest forecast, so nothing the browser sends is trusted. A weather service
-/// failure is not caught here: it reaches <c>ApiExceptionHandler</c>, which answers 503 and records the failure.
+/// Moving a scheduled entry of a saved plan to an alternative, or removing it from the schedule, by its owner only
+/// (feature 013 spec FR-001, FR-008 to FR-010, FR-013; contracts/plan-alternatives-api.md "Server checks"). The owner
+/// is checked first, so a refused request never reaches the weather service. The plan's version must still be the one
+/// the check returned, and a moved slot is checked again against the saved plan and the latest forecast, so nothing
+/// the browser sends is trusted. A weather service failure is not caught here: it reaches <c>ApiExceptionHandler</c>,
+/// which answers 503 and records the failure.
 /// </summary>
 public sealed class PlanScheduleChangeService(
     ApplicationDbContext context,
@@ -29,12 +30,10 @@ public sealed class PlanScheduleChangeService(
         MovePlanEntryRequest request,
         CancellationToken cancellationToken)
     {
-        var (plan, refusal) = await SavedPlanOwnership.FindOwnedAsync(context, ownerId, id, cancellationToken);
+        var (plan, refusal) = await FindOwnedAsync(ownerId, id, cancellationToken);
         if (refusal is not null)
         {
-            return refusal.Outcome == SavedPlanChangeOutcome.Forbidden
-                ? PlanScheduleChangeResult.Forbidden
-                : PlanScheduleChangeResult.NotFound;
+            return refusal;
         }
 
         var errors = new List<KeyValuePair<string, string>>();
@@ -75,6 +74,52 @@ public sealed class PlanScheduleChangeService(
         var weather = ScheduledWeather.At(
             ActivityForecasts.IsWeatherIndependent(activity), start, days.First(day => day.Date == date));
         return await SaveAsync(plan, PlanScheduleChanges.Move(snapshot, entryIndex, date, start, weather), cancellationToken);
+    }
+
+    /// <summary>
+    /// Takes the entry out of the schedule and lists it as removed (spec FR-013). It needs no forecast, so it works
+    /// while the weather service is down; the page offers it only for an activity with problems.
+    /// </summary>
+    public async Task<PlanScheduleChangeResult> RemoveAsync(
+        string ownerId,
+        Guid id,
+        int entryIndex,
+        RemovePlanEntryRequest request,
+        CancellationToken cancellationToken)
+    {
+        var (plan, refusal) = await FindOwnedAsync(ownerId, id, cancellationToken);
+        if (refusal is not null)
+        {
+            return refusal;
+        }
+
+        var errors = new List<KeyValuePair<string, string>>();
+        RequireVersion(request.Version, errors);
+        if (errors.Count > 0)
+        {
+            return PlanScheduleChangeResult.Invalid(errors);
+        }
+
+        if (Unchangeable(plan!, entryIndex, request.Version!.Value, forecastPeriod.GetNow()) is { } unchangeable)
+        {
+            return unchangeable;
+        }
+
+        return await SaveAsync(plan!, PlanScheduleChanges.Remove(plan!.Snapshot, entryIndex), cancellationToken);
+    }
+
+    /// <summary>The plan, tracked so it can be changed, when it belongs to the caller; otherwise the refusal.</summary>
+    private async Task<(SavedPlan? Plan, PlanScheduleChangeResult? Refusal)> FindOwnedAsync(
+        string ownerId,
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var (plan, refusal) = await SavedPlanOwnership.FindOwnedAsync(context, ownerId, id, cancellationToken);
+        return refusal is null
+            ? (plan, null)
+            : (null, refusal.Outcome == SavedPlanChangeOutcome.Forbidden
+                ? PlanScheduleChangeResult.Forbidden
+                : PlanScheduleChangeResult.NotFound);
     }
 
     private static void RequireVersion(uint? version, List<KeyValuePair<string, string>> errors)

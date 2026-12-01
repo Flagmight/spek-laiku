@@ -275,3 +275,190 @@ describe("PlanDetailsPage accept", () => {
     ).toBeInTheDocument()
   })
 })
+
+// Cycling removed from the schedule and saved now (feature 013 spec FR-013).
+const removedPlan = {
+  ...plan,
+  savedAt: "2026-11-20T09:00:00Z",
+  scheduled: [{ ...plan.scheduled[1]!, travel: null }],
+  unscheduled: [
+    ...plan.unscheduled,
+    { activityName: "Cycling", reason: "removed" as const },
+  ],
+}
+
+const removeRoute = `POST /api/plans/${plan.id}/schedule/0/remove`
+
+// The plan page with Cycling too windy and the given alternatives; a remove saves removedPlan.
+function renderChoices(alternatives: PlanAlternative[]) {
+  let saved = plan
+  return routeFetch({
+    "GET /api/auth/me": () => jsonResponse(200, signedInUser()),
+    [`GET /api/plans/${plan.id}`]: () => jsonResponse(200, saved),
+    [checkRoute]: () =>
+      jsonResponse(
+        200,
+        saved === plan
+          ? windyCycling(alternatives)
+          : planCheckWith([], removedPlan),
+      ),
+    [removeRoute]: () => {
+      saved = removedPlan
+      return jsonResponse(200, removedPlan)
+    },
+  })
+}
+
+// Feature 013 spec User Story 3, FR-011 to FR-013, FR-019.
+describe("PlanDetailsPage reject, keep and remove", () => {
+  it("hides a rejected alternative without asking the server, and moves focus to the next one", async () => {
+    const { requests } = renderChoices([morning, sunday])
+    const user = userEvent.setup()
+    renderAppWithLocation(`/plans/${plan.id}`)
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Reject Cycling, Sat 21 Nov 07:00–09:30",
+      }),
+    )
+
+    const group = screen.getByRole("group", {
+      name: "Alternatives for Cycling",
+    })
+    expect(within(group).getAllByRole("row").slice(1)).toHaveLength(1)
+    expect(
+      screen.getByRole("button", {
+        name: "Accept Cycling, Sun 22 Nov 10:00–12:30",
+      }),
+    ).toHaveFocus()
+    expect(
+      requests.filter((request) => request.method === "POST"),
+    ).toHaveLength(0)
+  })
+
+  it("offers Keep and Remove from schedule once every alternative is rejected, and shows them again after Recalculate", async () => {
+    renderChoices([morning])
+    const user = userEvent.setup()
+    renderAppWithLocation(`/plans/${plan.id}`)
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Reject Cycling, Sat 21 Nov 07:00–09:30",
+      }),
+    )
+
+    const group = screen.getByRole("group", {
+      name: "Alternatives for Cycling",
+    })
+    expect(group).toHaveTextContent(
+      "No other alternative. Keep it or remove it.",
+    )
+    expect(group).toHaveFocus()
+    expect(
+      within(group).getByRole("button", { name: "Keep Cycling" }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Recalculate" }))
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Accept Cycling, Sat 21 Nov 07:00–09:30",
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it("keeps the activity without asking the server and moves focus to its entry", async () => {
+    const { requests } = renderChoices([])
+    const user = userEvent.setup()
+    renderAppWithLocation(`/plans/${plan.id}`)
+
+    await user.click(
+      await screen.findByRole("button", { name: "Keep Cycling" }),
+    )
+
+    expect(entry(0)).toHaveFocus()
+    expect(entry(0)).toHaveTextContent("✗ Problem")
+    expect(
+      requests.filter((request) => request.method === "POST"),
+    ).toHaveLength(0)
+  })
+
+  it("removes the activity, lists it as removed and moves focus to the unscheduled heading", async () => {
+    const { requests } = renderChoices([])
+    const user = userEvent.setup()
+    renderAppWithLocation(`/plans/${plan.id}`)
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Remove Cycling from schedule",
+      }),
+    )
+
+    const heading = await screen.findByRole("heading", {
+      name: "Could not be scheduled",
+    })
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(
+      screen.getByText("Cycling: Removed from the schedule"),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole("region", { name: "Plan check" })).getByRole(
+        "status",
+      ),
+    ).toHaveTextContent("✓ Success: Changes applied.")
+    expect(
+      requests.filter((request) => request.path.endsWith("/remove")),
+    ).toHaveLength(1)
+  })
+})
+
+// Feature 013 spec FR-014, Edge Cases: removing the last scheduled activity.
+describe("PlanDetailsPage empty plan", () => {
+  it("says nothing is scheduled and offers no Recalculate", async () => {
+    const single = { ...plan, scheduled: [plan.scheduled[0]!] }
+    const empty = {
+      ...single,
+      savedAt: "2026-11-20T09:00:00Z",
+      scheduled: [],
+      unscheduled: [{ activityName: "Cycling", reason: "removed" as const }],
+    }
+    let saved = single
+    routeFetch({
+      "GET /api/auth/me": () => jsonResponse(200, signedInUser()),
+      [`GET /api/plans/${plan.id}`]: () => jsonResponse(200, saved),
+      [checkRoute]: () =>
+        jsonResponse(
+          200,
+          saved === single
+            ? planCheckWith([{ problems: [wind], alternatives: [] }], single)
+            : {
+                ...planCheckWith([], empty),
+                status: "empty",
+                forecastUpdatedAt: null,
+              },
+        ),
+      [removeRoute]: () => {
+        saved = empty
+        return jsonResponse(200, empty)
+      },
+    })
+    const user = userEvent.setup()
+    renderAppWithLocation(`/plans/${plan.id}`)
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Remove Cycling from schedule",
+      }),
+    )
+
+    expect(
+      await screen.findByText(
+        /No activities are scheduled\. Nothing to check\./,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Recalculate" })).toBeNull()
+    expect(
+      screen.queryByText(/No suitable time found for any activity/),
+    ).toBeNull()
+  })
+})

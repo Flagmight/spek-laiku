@@ -53,6 +53,22 @@ describe("usePlanCheckStore", () => {
     expect(store().result).toEqual(allPast)
   })
 
+  // Feature 013 research section 10: a plan without scheduled activities.
+  it("is empty for an empty answer", async () => {
+    const empty = {
+      ...planCheckNoProblems,
+      status: "empty",
+      forecastUpdatedAt: null,
+      entries: [],
+    }
+    routeFetch({ [route]: () => jsonResponse(200, empty) })
+
+    await store().check(savedPlanId)
+
+    expect(store().status).toBe("empty")
+    expect(store().result).toEqual(empty)
+  })
+
   it.each([
     [503, { status: 503, service: "forecast" }, "weatherUnavailable"],
     [429, { status: 429 }, "tooManyRequests"],

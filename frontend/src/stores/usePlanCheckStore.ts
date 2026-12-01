@@ -11,6 +11,7 @@ export type PlanCheckStatus =
   | "checking"
   | "checked"
   | "allPast"
+  | "empty"
   | "weatherUnavailable"
   | "tooManyRequests"
   | "serverError"
@@ -21,7 +22,7 @@ export type PlanCheckStatus =
 export interface PlanCheckState {
   status: PlanCheckStatus
   planId: string | null
-  // Set only when status is "checked" or "allPast".
+  // Set only when status is "checked", "allPast" or "empty".
   result: PlanCheck | null
   controller: AbortController | null
   // Does nothing while a check is running.
@@ -42,7 +43,7 @@ function toResult(answer: PlanCheckAnswer | null): Result {
   switch (answer?.kind) {
     case "check":
       return {
-        status: answer.check.status === "allPast" ? "allPast" : "checked",
+        status: answer.check.status,
         result: answer.check,
       }
     case "weatherUnavailable":

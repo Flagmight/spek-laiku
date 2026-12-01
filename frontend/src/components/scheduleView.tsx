@@ -3,6 +3,8 @@ import type { PlanCheckEntry } from "../types/planCheck"
 import type { PlanSchedule, ScheduledActivity } from "../types/planSchedule"
 import { ScheduledDaySection } from "./scheduledDaySection"
 
+export const unscheduledHeadingId = "unscheduled-heading"
+
 // A schedule as the Schedule Overview shows it (feature 008 spec FR-017 to FR-019, FR-036; feature 009
 // FR-007, FR-008): the summaries, the activities per date in start-time order and the activities that could
 // not be scheduled. Shared with the saved plan page, which shows a saved schedule the same way (feature 010
@@ -16,7 +18,11 @@ export function ScheduleView({
   checks?: PlanCheckEntry[]
 }) {
   const { scheduled, unscheduled, travel } = schedule
-  const allUnscheduled = scheduled.length === 0 && unscheduled.length > 0
+  // Removed activities (feature 013) are no scheduling failure, so they never give the "no suitable time" message.
+  const allUnscheduled =
+    scheduled.length === 0 &&
+    unscheduled.length > 0 &&
+    unscheduled.every((activity) => activity.reason !== "removed")
   const travelSummary = travelSummaryText(scheduled, travel)
 
   // Group scheduled activities by date, sorted ascending, keeping each one's position in the schedule.
@@ -72,7 +78,10 @@ export function ScheduleView({
       )}
       {unscheduled.length > 0 && (
         <section aria-label="Could not be scheduled">
-          <h2>Could not be scheduled</h2>
+          {/* Focus moves here after an activity is removed (feature 013 spec FR-019). */}
+          <h2 id={unscheduledHeadingId} tabIndex={-1}>
+            Could not be scheduled
+          </h2>
           <ul>
             {unscheduled.map((activity) => (
               <li key={activity.activityName}>

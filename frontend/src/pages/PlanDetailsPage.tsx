@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { PlanDetailsActions } from "../components/planDetailsActions"
 import { SavedPlanView } from "../components/savedPlanView"
+import { unscheduledHeadingId } from "../components/scheduleView"
 import { discardPlanInProgress } from "../helpers/discardPlanInProgress"
 import { scheduledEntryId } from "../helpers/planProblemText"
 import { usePageTitle } from "../hooks/usePageTitle"
@@ -68,18 +69,21 @@ export function PlanDetailsPage() {
   }, [plan, checkResult, planId])
 
   // After a change with an alternative, focus moves to the moved entry once the plan has been checked again, so
-  // the entry carries its id (feature 013 spec FR-019).
+  // the entry carries its id; after a removal it moves to the unscheduled activities heading (feature 013 spec
+  // FR-019).
   useEffect(() => {
     if (!focusTarget || !plan || checkStatus === "checking") {
       return
     }
 
-    const index = plan.scheduled.findIndex(
-      (entry) =>
-        entry.date === focusTarget.date &&
-        entry.startTime === focusTarget.startTime,
-    )
-    if (index >= 0) {
+    if (focusTarget === "unscheduled") {
+      document.getElementById(unscheduledHeadingId)?.focus()
+    } else {
+      const index = plan.scheduled.findIndex(
+        (entry) =>
+          entry.date === focusTarget.date &&
+          entry.startTime === focusTarget.startTime,
+      )
       document.getElementById(scheduledEntryId(index))?.focus()
     }
     usePlanAlternativesStore.getState().clearFocusTarget()

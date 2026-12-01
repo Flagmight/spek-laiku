@@ -328,11 +328,11 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
 
 **Independent Test**: Reject one of two alternatives and only the other remains. Remove an activity without alternatives, and the saved plan lists it as unscheduled with "Removed from the schedule".
 
-- [ ] T029 [US3] Backend remove:
+- [x] T029 [US3] Backend remove:
   - **`backend/src/SpekLaiku.Api/DTOs/Requests/RemovePlanEntryRequest.cs`**: `(uint? Version)`, required.
   - **`PlanScheduleChangeService.RemoveAsync(ownerId, id, entryIndex, version, ct)`**: steps 1 to 4 of `MoveAsync` (share them), then `PlanScheduleChanges.Remove`, `SavedAtUtc` = now, and save with the same concurrency handling. It never calls the weather service.
   - **`PlanScheduleChangesController`**: `POST remove`, with the same result mapping.
-- [ ] T030 [US3] Backend tests:
+- [x] T030 [US3] Backend tests:
   - **`PlanAlternativesEndpointTests.cs`**, remove part:
     - the entry leaves the schedule;
     - `schedule.unscheduled` ends with `{ activityName, reason: "removed" }`;
@@ -341,7 +341,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - `factory.Forecast.Calls` is unchanged (no forecast request);
     - it works while the forecast is scripted to fail.
   - **`PlanScheduleChangeConflictTests.cs`**: remove with an old version gives 409 `planChanged`, a started entry gives 409 `noLongerFits`, an index out of range gives 400, and the 31st request in a minute gives 429 (analysis C1); the plan is unchanged.
-- [ ] T031 [US3] Frontend:
+- [x] T031 [US3] Frontend:
   - **`planScheduleChangesApi.ts`**: add `removePlanEntry(planId, entryIndex, { version }, signal)`.
   - **Store**: add `remove(planId, entryIndex, activityName)`, which on success sets `focusTarget: "unscheduled"`, and `reject(key)`.
   - **`entryAlternatives.tsx`**:
@@ -352,7 +352,7 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
     - all buttons named with `alternativeText` and marked `aria-disabled` while applying.
   - **Focus after removal**: in `PlanDetailsPage.tsx` (or the schedule view), focus the unscheduled activities heading, giving it `tabIndex={-1}` and an id if it has none.
   - **Empty plan** (spec FR-014, research section 10): add `"empty"` to the check status type and the `usePlanCheckStore` states. `planCheckSection.tsx` shows "No activities are scheduled. Nothing to check." for it, and the plan page offers no **Recalculate** for it, as for an all-past plan.
-- [ ] T032 [US3] Frontend tests:
+- [x] T032 [US3] Frontend tests:
   - **`planAlternatives.test.tsx`**:
     - Reject hides one row and the saved plan request is not sent;
     - rejecting all shows "No other alternative…";
@@ -362,7 +362,16 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
   - **`usePlanAlternativesStore.test.ts`**: remove success and errors; `rejected` is cleared by a new check.
   - **`planAlternatives.test.tsx`**: removing the last scheduled activity shows "No activities are scheduled. Nothing to check." and no **Recalculate**. **`usePlanCheckStore.test.ts`**: the `"empty"` answer.
   - **`planScheduleChangesApi.test.ts`**: the remove request.
-- [ ] T033 [US3] Run the full checks. All must pass. Record the counts here.
+- [x] T033 [US3] Run the full checks. All must pass. Record the counts here.
+  - Result (2026-12-01): all passing.
+    - **Backend**: build with 0 warnings, **905 unit** and **590 integration** (+6) tests, format clean.
+    - **Frontend**: lint and `format:check` clean, **109 files and 1647 tests** (+10), build clean.
+    - **Notes**:
+      - **Keep** changes nothing and moves focus to the entry, which still shows "✗ Problem".
+      - **After Reject**: focus moves to the next row's Accept, or to the group (focusable with `tabIndex=-1`) when none is left.
+      - **Unscheduled heading**: "Could not be scheduled" now has an id and `tabIndex=-1` for the focus after a removal. The "No suitable time found for any activity" message is not shown when every unscheduled activity was removed by the user.
+      - **Store size**: the move/remove request type and its sender moved into `api/planScheduleChangesApi.ts`, keeping the store under 200 lines.
+      - **Empty plan**: the `"empty"` status is in the check types, the store, `savedPlanView.tsx`, `planCheckSection.tsx` ("No activities are scheduled. Nothing to check.") and `planDetailsActions.tsx` (no Recalculate).
 
 **Checkpoint**: Every action of FR-048 works. Stop for review.
 

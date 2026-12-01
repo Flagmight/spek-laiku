@@ -58,7 +58,8 @@ export interface PlanCheck {
   savedAt: string
   // The plan's version when it was checked; a move or remove sends it back (feature 013 research section 4).
   version: number
-  status: "checked" | "allPast"
+  // "empty": the plan has no scheduled activity, so nothing was checked (feature 013 research section 10).
+  status: "checked" | "allPast" | "empty"
   // When the forecast used was received from the weather service; null for "allPast".
   forecastUpdatedAt: string | null
   entries: PlanCheckEntry[]
