@@ -466,9 +466,20 @@ Each phase ends at a reviewable checkpoint. Stop after each phase for a diff rev
       3. **Applied**: an attempt cut short by the request deadline that then timed out was recorded as that server's failure. `MapPlacesSearchService` now does not record a timeout when the attempt got less than the server's own waiting time (the client still logs it). Tests: `ShortenedAttemptTimesOut_IsNotRecordedAgainstTheServer` and `ShortenedAttemptFailsOtherwise_IsRecorded`.
       4. **Applied**: after a failed Check again, the previous result was still shown beside the error. The store now drops the report on failure. Test: `useServiceStatusStore.test.ts` "drops the last report when Check again fails…".
       5. **Not applied**: "Services checked at HH:MM." in the status region and "Checked at HH:MM" below the table repeat the time. Both are what FR-005 and T029 ask for (announce, and show under the table); changing that is a spec decision for the owner.
-- [ ] T044 Walk through `specs/015-service-status/quickstart.md` with the app running locally (database migrated). Record each check as passed, failed or not done, with the reason.
+- [x] T044 Walk through `specs/015-service-status/quickstart.md` with the app running locally (database migrated). Record each check as passed, failed or not done, with the reason.
+  - Result (2026-12-01), API part, run with curl against the local API (migration `AddServiceErrors` applied, local map data copy running). Accounts: walkthrough-admin, walkthrough-b (Registered User) and walkthrough-suspended @example.com.
+    - **Check 2 (Services)**: passed. With the copy as fallback: four services in order. Forecast 0.6 s and location search 0.5 s available; the public main server (overpass-api.de) "timeout" (it still does not answer, as on 2026-11-24); the fallback available in 1.5 s; time limits 4, 5, 6 and 6. Two checks sent at once got the same `checkedAt` (one check). With the copy stopped, the fallback showed `network` (No connection). The copy was started again.
+    - **Check 3 (Recent errors)**: passed. The failures were forced with an unreachable HTTPS proxy (`HTTPS_PROXY`, and `NO_PROXY` for the geocoding host to fail only the forecast) instead of disconnecting the network.
+      - The user's places request in Kaunas got places from the fallback, and one "mapData / main / timeout" error was recorded.
+      - The user's location search got 503 "Location search is unavailable. Try again later." and was recorded.
+      - The user's forecast request got 503 "The weather service is unavailable. No forecast is shown." and was recorded.
+      - The list showed them newest first, with no user, place, text or dates. The checks that found failing services added no entry.
+    - **Check 4 (Access)**: API part passed. Both endpoints answered 401 to a visitor, 403 to the Registered User and to the Suspended account, and 200 to the Administrator.
+    - **Check 6 (Database)**: passed. The three rows hold only `Id`, `OccurredAtUtc`, `Service`, `Server` (only for map data), `Kind` and an empty `StatusCode`.
+    - **Checks 1, 2 (page), 4 (page) and 5**: passed, checked by the user in the browser (2026-12-01): Service status after login and Categories after a return address, the Services rows and Check again, the navigation, Access Denied, Log in and Account Suspended, keyboard use and the 390 and 320 px layouts.
 - [ ] T045 Capture screenshots for the Pull Request (constitution V): Service status with all available, with one unavailable, Recent errors with entries, and the page at 390 px. Keep them outside the repository.
-- [ ] T046 Prepare the Pull Request description: a link to the spec, a summary, the tests and checks (T041, T044), **the migration `AddServiceErrors`**, the screenshots (T045) and the AI review record (T043). The user opens and merges it.
+- [x] T046 Prepare the Pull Request description: a link to the spec, a summary, the tests and checks (T041, T044), **the migration `AddServiceErrors`**, the screenshots (T045) and the AI review record (T043). The user opens and merges it.
+  - Result (2026-12-01): written and given to the user in the conversation; the screenshots section is left for T045.
 
 **Checkpoint**: Ready for the Pull Request on request.
 
