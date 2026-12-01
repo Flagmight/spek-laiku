@@ -59,7 +59,7 @@ public sealed class SavedPlanMappingTests : IDisposable
     public void Summary_HasNoOwnerSnapshotOrScheduleId()
     {
         Assert.Equal(
-            ["Id", "Name", "LocationName", "Dates", "SavedAt"],
+            ["Id", "Name", "LocationName", "Dates", "SavedAt", "Version"],
             typeof(SavedPlanSummaryResponse).GetProperties().Select(property => property.Name));
     }
 
@@ -73,6 +73,7 @@ public sealed class SavedPlanMappingTests : IDisposable
         Assert.Equal(plan.Id, response.Id);
         Assert.Equal("Weekend in Kaunas", response.Name);
         Assert.Equal(new DateTimeOffset(2026, 11, 18, 12, 5, 0, TimeSpan.Zero), response.SavedAt);
+        Assert.Equal(48213u, response.Version);
         Assert.Equal(
             new SavedPlanLocationResponse(598316, "Kaunas", "Kaunas City Municipality", 54.90272, 23.90961),
             response.Location);
@@ -134,6 +135,7 @@ public sealed class SavedPlanMappingTests : IDisposable
         OwnerId = "owner-1",
         Name = "Weekend in Kaunas",
         SavedAtUtc = new DateTime(2026, 11, 18, 12, 5, 0, DateTimeKind.Unspecified),
+        Version = 48213,
         LocationName = "Kaunas",
         Dates = [new DateOnly(2026, 11, 21), new DateOnly(2026, 11, 22)],
         GeneratedScheduleId = Guid.NewGuid(),

@@ -109,7 +109,20 @@ Moves one scheduled entry to the unscheduled activities with the reason `"remove
 - `schedule.unscheduled` ends with `{ "activityName": "Picnic", "reason": "removed" }`.
 - The trip of the next entry on that date is measured again.
 
-**409**: `planChanged`, or `noLongerFits` for an entry that has started.
+**409**: `planChanged`, or `started` for an entry that has started (changed after the code review, which found the move message did not fit a removal):
+
+```json
+{ "type": "...", "title": "Conflict.", "status": 409, "code": "started",
+  "detail": "This activity has already started. It cannot be removed." }
+```
+
+## Version in the plan answers (added after the code review)
+
+`GET /api/plans/{id}`, the move and remove answers (`SavedPlanResponse`) and the plan summaries of `GET /api/plans`, Save, Duplicate and Rename (`SavedPlanSummaryResponse`) also carry `version`. After a rename the plan page takes the new version for its check, but only while the plan's `savedAt` is still the checked one; a schedule change made elsewhere is still refused with `planChanged`.
+
+## Rename, Save changes and Delete during a change (added after the code review)
+
+The version is checked on every update and delete of a plan. Rename, Save changes and Delete (feature 011) are not checked against a version: when another request changed the plan in between, they reload it and apply the change again, so the last change wins as before feature 013. Only a plan that was really deleted answers 404.
 
 ## Unscheduled reason (all plan responses)
 

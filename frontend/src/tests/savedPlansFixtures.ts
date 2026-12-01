@@ -85,6 +85,7 @@ export function savedPlanSummaries(
     locationName: "Kaunas",
     dates: ["2026-11-21", "2026-11-22"],
     savedAt: "2026-11-18T12:05:00Z",
+    version: 1,
   }))
 }
 
@@ -92,6 +93,7 @@ export const savedPlan: SavedPlan = {
   id: savedPlanId,
   name: longPlanName,
   savedAt: "2026-11-18T12:05:00Z",
+  version: 1,
   location: {
     id: 598316,
     name: "Kaunas",
@@ -243,6 +245,7 @@ export const weekendPlan: SavedPlan = {
   id: savedPlanId,
   name: "Weekend in Kaunas",
   savedAt: "2026-11-18T12:05:00Z",
+  version: 1,
   location: {
     id: 598316,
     name: "Kaunas",

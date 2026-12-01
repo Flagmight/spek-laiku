@@ -15,6 +15,7 @@ export type PlanAlternativesStatus =
   | "applying"
   | "applied"
   | "noLongerFits"
+  | "started"
   | "planChanged"
   | "weatherUnavailable"
   | "tooManyRequests"
@@ -42,6 +43,8 @@ export interface PlanAlternativesState {
   remove: (entryIndex: number) => Promise<void>
   reject: (key: string) => void
   retry: () => Promise<void>
+  // Recalculate starts a new check, so the outcome of the last change is no longer current (code review).
+  clearOutcome: () => void
   clearFocusTarget: () => void
   reset: () => void
 }
@@ -125,7 +128,9 @@ export const usePlanAlternativesStore = create<PlanAlternativesState>()((
         set({ status: "applied", focusTarget: focusAfter(request) })
         return
       case "noLongerFits":
-        set({ status: "noLongerFits" })
+      case "started":
+        // A started entry is then shown as past (spec FR-013).
+        set({ status: answer.kind })
         checkAgain()
         return
       case "planChanged":
@@ -172,6 +177,11 @@ export const usePlanAlternativesStore = create<PlanAlternativesState>()((
       const { lastRequest } = get()
       if (lastRequest) {
         await send(lastRequest)
+      }
+    },
+    clearOutcome: () => {
+      if (get().status !== "applying") {
+        set({ status: "idle", lastRequest: null })
       }
     },
     clearFocusTarget: () => set({ focusTarget: null }),

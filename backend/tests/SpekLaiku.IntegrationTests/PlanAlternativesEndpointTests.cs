@@ -171,6 +171,23 @@ public sealed class PlanAlternativesEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Move_AnswersWithTheSavedTimeAndVersionTheNextCheckReads()
+    {
+        // A clock with 100 ns ticks: PostgreSQL keeps microseconds, so the answer must not carry more (code review).
+        factory.Clock.UtcNow = ScheduleScenario.Now.AddTicks(1_234_567);
+        var (client, location, id) = await KayakingAndPicnicPlanAsync();
+        Script(location, Windy(SavedPlanSeed.CalmForecast(), PlanDate, 10, 11));
+        var version = await SavedPlanSeed.VersionAsync(client, id);
+
+        var (status, moved) = await SavedPlanSeed.MoveAsync(client, id, 0, version, "2026-11-12", "08:00");
+        var (_, check) = await SavedPlanSeed.CheckAsync(client, id);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(check.GetProperty("savedAt").GetString(), moved.GetProperty("savedAt").GetString());
+        Assert.Equal(check.GetProperty("version").GetUInt32(), moved.GetProperty("version").GetUInt32());
+    }
+
+    [Fact]
     public async Task Move_AcceptsAValidSlotThatWasNotAmongTheFirstThree()
     {
         // The first three are 12 Nov 08:00, 13 Nov 08:00 and 13 Nov 09:00; 13 Nov 13:00 fits too.

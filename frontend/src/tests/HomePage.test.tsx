@@ -81,6 +81,7 @@ describe("HomePage saved plans block", () => {
     locationName: "Kaunas",
     dates: ["2026-11-21"],
     savedAt: `2026-11-1${7 - index}T12:00:00Z`,
+    version: 1,
   }))
 
   // The block appears once the signed-in state has loaded.
@@ -200,6 +201,7 @@ describe("HomePage saved plans block layout (feature 018)", () => {
       locationName: "Klaipėda",
       dates: ["2026-11-25"],
       savedAt: "2026-11-25T14:13:00Z",
+      version: 1,
     },
   ]
 

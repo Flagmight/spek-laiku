@@ -72,7 +72,8 @@ public sealed class SavedPlanService(
             .OrderByDescending(plan => plan.SavedAtUtc)
             .ThenByDescending(plan => plan.CreatedAtUtc)
             .ThenBy(plan => plan.Id)
-            .Select(plan => new SavedPlanSummary(plan.Id, plan.Name, plan.LocationName, plan.Dates, plan.SavedAtUtc))
+            .Select(plan => new SavedPlanSummary(
+                plan.Id, plan.Name, plan.LocationName, plan.Dates, plan.SavedAtUtc, plan.Version))
             .ToListAsync(cancellationToken);
 
     /// <summary>

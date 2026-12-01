@@ -27,10 +27,11 @@ public class SavedPlanDetailsEndpointTests(PostgreSqlApiFactory factory)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var plan = await ReadAsync(response);
-        // Feature 011 contracts/plans-api.md: the location id and the activities are added for editing.
+        // Feature 011 contracts/plans-api.md: the location id and the activities are added for editing; feature 013
+        // adds the version.
         Assert.Equal(
             [
-                "id", "name", "savedAt", "location", "dates", "maxTravelDistanceKm", "activities", "scheduled",
+                "id", "name", "savedAt", "version", "location", "dates", "maxTravelDistanceKm", "activities", "scheduled",
                 "unscheduled", "travel"
             ],
             plan.EnumerateObject().Select(property => property.Name));

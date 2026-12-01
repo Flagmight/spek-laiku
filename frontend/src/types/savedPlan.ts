@@ -6,7 +6,8 @@ import type {
 } from "./planSchedule"
 
 // Saved plans as /api/plans sends and receives them (feature 010 contracts/plans-api.md). Dates are
-// "yyyy-MM-dd"; savedAt is a UTC ISO 8601 time. A plan always belongs to the signed-in user.
+// "yyyy-MM-dd"; savedAt is a UTC ISO 8601 time. A plan always belongs to the signed-in user. The version is the one
+// the plan check returns (feature 013); a rename answers with the new one.
 
 export interface SavedPlanSummary {
   id: string
@@ -14,6 +15,7 @@ export interface SavedPlanSummary {
   locationName: string
   dates: string[]
   savedAt: string
+  version: number
 }
 
 // Only the remembered schedule's id and the name are sent; the schedule itself never is.
@@ -39,6 +41,7 @@ export interface SavedPlan {
   id: string
   name: string
   savedAt: string
+  version: number
   location: {
     id: number
     name: string

@@ -55,7 +55,7 @@ public sealed class PlanScheduleChangeService(
         }
 
         var now = forecastPeriod.GetNow();
-        if (Unchangeable(plan!, entryIndex, request.Version!.Value, now) is { } unchangeable)
+        if (Unchangeable(plan!, entryIndex, request.Version!.Value, now, PlanScheduleChangeResult.NoLongerFits) is { } unchangeable)
         {
             return unchangeable;
         }
@@ -100,7 +100,9 @@ public sealed class PlanScheduleChangeService(
             return PlanScheduleChangeResult.Invalid(errors);
         }
 
-        if (Unchangeable(plan!, entryIndex, request.Version!.Value, forecastPeriod.GetNow()) is { } unchangeable)
+        var now = forecastPeriod.GetNow();
+        if (Unchangeable(plan!, entryIndex, request.Version!.Value, now, PlanScheduleChangeResult.Started)
+            is { } unchangeable)
         {
             return unchangeable;
         }
@@ -132,9 +134,15 @@ public sealed class PlanScheduleChangeService(
 
     /// <summary>
     /// The refusal for a change the plan no longer allows, or <c>null</c>: another version (a change made after the
-    /// check), an entry index outside the schedule, or an entry that has started.
+    /// check), an entry index outside the schedule, or an entry that has started, refused with <paramref name="started"/>:
+    /// a move says the alternative no longer fits, a remove that the activity has started (code review).
     /// </summary>
-    private static PlanScheduleChangeResult? Unchangeable(SavedPlan plan, int entryIndex, uint version, DateTimeOffset now)
+    private static PlanScheduleChangeResult? Unchangeable(
+        SavedPlan plan,
+        int entryIndex,
+        uint version,
+        DateTimeOffset now,
+        PlanScheduleChangeResult started)
     {
         if (plan.Version != version)
         {
@@ -147,21 +155,24 @@ public sealed class PlanScheduleChangeService(
             return PlanScheduleChangeResult.Invalid([new("entryIndex", "This plan has no such scheduled activity.")]);
         }
 
-        return PlanCheckRules.HasStarted(scheduled[entryIndex], now) ? PlanScheduleChangeResult.NoLongerFits : null;
+        return PlanCheckRules.HasStarted(scheduled[entryIndex], now) ? started : null;
     }
 
     /// <summary>
     /// Saves the changed schedule with the time of the change, as Save changes does (feature 011); the time comes from
-    /// <see cref="ForecastPeriod"/>, the clock every planning rule uses. Another change
-    /// saved in between changed the row's version, so this one is refused rather than overwriting it.
+    /// <see cref="ForecastPeriod"/>, the clock every planning rule uses. It is cut to whole microseconds, as PostgreSQL
+    /// stores it, so the plan this answers with has the saved time the next check reads back; otherwise the page would
+    /// take the check for a newer plan (code review). Another change saved in between changed the row's version, so
+    /// this one is refused rather than overwriting it.
     /// </summary>
     private async Task<PlanScheduleChangeResult> SaveAsync(
         SavedPlan plan,
         PlanSnapshot snapshot,
         CancellationToken cancellationToken)
     {
+        var savedAt = forecastPeriod.GetNow().UtcDateTime;
         plan.Snapshot = snapshot;
-        plan.SavedAtUtc = forecastPeriod.GetNow().UtcDateTime;
+        plan.SavedAtUtc = savedAt.AddTicks(-(savedAt.Ticks % TimeSpan.TicksPerMicrosecond));
         try
         {
             await context.SaveChangesAsync(cancellationToken);

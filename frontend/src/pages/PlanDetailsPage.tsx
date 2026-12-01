@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
+import { planCheckHeadingId } from "../components/planCheckSection"
 import { PlanDetailsActions } from "../components/planDetailsActions"
 import { SavedPlanView } from "../components/savedPlanView"
 import { unscheduledHeadingId } from "../components/scheduleView"
@@ -76,16 +77,21 @@ export function PlanDetailsPage() {
       return
     }
 
-    if (focusTarget === "unscheduled") {
-      document.getElementById(unscheduledHeadingId)?.focus()
-    } else {
-      const index = plan.scheduled.findIndex(
-        (entry) =>
-          entry.date === focusTarget.date &&
-          entry.startTime === focusTarget.startTime,
-      )
-      document.getElementById(scheduledEntryId(index))?.focus()
-    }
+    const target =
+      focusTarget === "unscheduled"
+        ? document.getElementById(unscheduledHeadingId)
+        : document.getElementById(
+            scheduledEntryId(
+              plan.scheduled.findIndex(
+                (entry) =>
+                  entry.date === focusTarget.date &&
+                  entry.startTime === focusTarget.startTime,
+              ),
+            ),
+          )
+    // When the check after the change failed, the entries carry no ids: focus goes to the Plan check heading, which
+    // shows the error, instead of being lost (code review).
+    ;(target ?? document.getElementById(planCheckHeadingId))?.focus()
     usePlanAlternativesStore.getState().clearFocusTarget()
   }, [focusTarget, plan, checkStatus])
 

@@ -1,7 +1,18 @@
-import { noLongerFitsText, planChangedText } from "../helpers/alternativeText"
+import {
+  noLongerFitsText,
+  planChangedText,
+  startedText,
+} from "../helpers/alternativeText"
 import { formatErrorMessage } from "../helpers/formatErrorMessage"
 import { usePlanAlternativesStore } from "../stores/usePlanAlternativesStore"
 import type { PlanAlternativesStatus } from "../stores/usePlanAlternativesStore"
+
+// The refusals after which the plan is checked again (spec FR-009, FR-010, FR-013).
+const refusalTexts: Partial<Record<PlanAlternativesStatus, string>> = {
+  noLongerFits: noLongerFitsText,
+  started: startedText,
+  planChanged: planChangedText,
+}
 
 // The errors after which Retry sends the same change again (spec FR-016, FR-017).
 const errorTexts: Partial<Record<PlanAlternativesStatus, string>> = {
@@ -17,12 +28,7 @@ const errorTexts: Partial<Record<PlanAlternativesStatus, string>> = {
 export function ChangeOutcome() {
   const status = usePlanAlternativesStore((state) => state.status)
   const error = errorTexts[status]
-  const refusal =
-    status === "noLongerFits"
-      ? noLongerFitsText
-      : status === "planChanged"
-        ? planChangedText
-        : ""
+  const refusal = refusalTexts[status] ?? ""
 
   return (
     <>

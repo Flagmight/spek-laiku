@@ -83,8 +83,9 @@ export function ScheduleView({
             Could not be scheduled
           </h2>
           <ul>
-            {unscheduled.map((activity) => (
-              <li key={activity.activityName}>
+            {/* Keyed by position: a plan can hold the same activity twice (feature 005), and both can be listed here. */}
+            {unscheduled.map((activity, index) => (
+              <li key={`${index}-${activity.activityName}`}>
                 {activity.activityName}: {scheduleReasonText(activity.reason)}
               </li>
             ))}

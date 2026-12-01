@@ -8,4 +8,5 @@ public sealed record SavedPlanSummary(
     string Name,
     string LocationName,
     IReadOnlyList<DateOnly> Dates,
-    DateTime SavedAtUtc);
+    DateTime SavedAtUtc,
+    uint Version);

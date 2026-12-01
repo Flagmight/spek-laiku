@@ -31,6 +31,8 @@ const errorTexts: Partial<Record<PlanCheckStatus, string>> = {
 // Messages are announced without moving focus; each problem links to its schedule entry. checked is the result
 // of checking the schedule that is shown, or null; a result for another version of the plan is never shown
 // (research section 12).
+export const planCheckHeadingId = "plan-check-heading"
+
 export function PlanCheckSection({ checked }: { checked: PlanCheck | null }) {
   const status = usePlanCheckStore((state) => state.status)
   const changeStatus = usePlanAlternativesStore((state) => state.status)
@@ -57,8 +59,11 @@ export function PlanCheckSection({ checked }: { checked: PlanCheck | null }) {
   }
 
   return (
-    <section aria-labelledby="plan-check-heading" className="plan-check">
-      <h2 id="plan-check-heading">Plan check</h2>
+    <section aria-labelledby={planCheckHeadingId} className="plan-check">
+      {/* Focus moves here after a change when the changed entry cannot be shown (feature 013 FR-019). */}
+      <h2 id={planCheckHeadingId} tabIndex={-1}>
+        Plan check
+      </h2>
       <p role="status">
         {[changeStatusText(changeStatus), message].filter(Boolean).join(" ")}
       </p>

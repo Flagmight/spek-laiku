@@ -69,6 +69,20 @@ public sealed class PlanScheduleChangeConflictTests : IDisposable
         Assert.Equal(stored, await seed.StoredAsync(id));
     }
 
+    [Fact]
+    public async Task TheVersionARenameAnswers_AllowsTheNextMove()
+    {
+        var (client, _, id) = await WindyKayakingPlanAsync();
+        await SavedPlanSeed.VersionAsync(client, id);
+        using var rename = await client.PutAsJsonAsync($"/api/plans/{id}/name", new { name = "Renamed" });
+        var renamed = await rename.Content.ReadFromJsonAsync<JsonElement>();
+
+        var (status, _) = await SavedPlanSeed.MoveAsync(
+            client, id, 0, renamed.GetProperty("version").GetUInt32(), "2026-11-12", "08:00");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+    }
+
     [Theory]
     [InlineData("2026-11-12", "11:00")] // 11:00 is too windy
     [InlineData("2026-11-12", "15:00")] // ends at 17:00, after sunset
@@ -205,7 +219,7 @@ public sealed class PlanScheduleChangeConflictTests : IDisposable
 
         var (status, body) = await SavedPlanSeed.RemoveAsync(client, id, 0, stored.Version);
 
-        AssertConflict(status, body, "noLongerFits", "This alternative no longer fits the forecast. Choose another.");
+        AssertConflict(status, body, "started", "This activity has already started. It cannot be removed.");
         Assert.Equal(stored, await seed.StoredAsync(id));
     }
 

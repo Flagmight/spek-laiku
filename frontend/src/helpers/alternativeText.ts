@@ -44,6 +44,8 @@ export const applyingText = "Applying changes…"
 export const appliedText = "✓ Success: Changes applied."
 export const noLongerFitsText =
   "This alternative no longer fits the forecast. Choose another."
+export const startedText =
+  "This activity has already started. It cannot be removed."
 export const planChangedText =
   "This plan was changed since it was checked. It is checked again now."
 

@@ -7,6 +7,7 @@ export type PlanScheduleChangeAnswer =
   | { kind: "changed"; plan: SavedPlan }
   | { kind: "planChanged" }
   | { kind: "noLongerFits" }
+  | { kind: "started" }
   | { kind: "weatherUnavailable" }
   | { kind: "tooManyRequests" }
   | { kind: "notFound" }
@@ -108,7 +109,11 @@ async function postChange(
       return { kind: "notFound" }
     case 409: {
       const code = await conflictCode(response)
-      if (code === "planChanged" || code === "noLongerFits") {
+      if (
+        code === "planChanged" ||
+        code === "noLongerFits" ||
+        code === "started"
+      ) {
         return { kind: code }
       }
       break

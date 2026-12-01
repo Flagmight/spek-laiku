@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import type { PlanAlternative } from "../types/planCheck"
 import type { RecordedRequest } from "./renderApp"
 import {
@@ -408,5 +408,146 @@ describe("PlanDetailsPage empty plan", () => {
     expect(
       screen.queryByText(/No suitable time found for any activity/),
     ).toBeNull()
+  })
+})
+
+// Fixes from the feature 013 code review.
+describe("PlanDetailsPage alternatives after the code review", () => {
+  it("moves focus after Reject when the activity name has a quote", async () => {
+    const quoted = {
+      ...plan,
+      scheduled: [
+        { ...plan.scheduled[0]!, activityName: 'Kids "Fun" Park' },
+        plan.scheduled[1]!,
+      ],
+    }
+    routeFetch({
+      "GET /api/auth/me": () => jsonResponse(200, signedInUser()),
+      [`GET /api/plans/${plan.id}`]: () => jsonResponse(200, quoted),
+      [checkRoute]: () =>
+        jsonResponse(
+          200,
+          planCheckWith(
+            [{ problems: [wind], alternatives: [morning, sunday] }],
+            quoted,
+          ),
+        ),
+    })
+    const user = userEvent.setup()
+    renderAppWithLocation(`/plans/${plan.id}`)
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: 'Reject Kids "Fun" Park, Sat 21 Nov 07:00–09:30',
+      }),
+    )
+
+    expect(
+      screen.getByRole("button", {
+        name: 'Accept Kids "Fun" Park, Sun 22 Nov 10:00–12:30',
+      }),
+    ).toHaveFocus()
+  })
+
+  it("clears the outcome of the last change when Recalculate checks again", async () => {
+    routeFetch(alternativesRoutes([morning]))
+    const user = userEvent.setup()
+    renderAppWithLocation(`/plans/${plan.id}`)
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Accept Cycling, Sat 21 Nov 07:00–09:30",
+      }),
+    )
+    const region = screen.getByRole("region", { name: "Plan check" })
+    await waitFor(() =>
+      expect(within(region).getByRole("status")).toHaveTextContent(
+        "✓ Success: Changes applied. ✓ No problems found.",
+      ),
+    )
+
+    await user.click(screen.getByRole("button", { name: "Recalculate" }))
+
+    await waitFor(() =>
+      expect(within(region).getByRole("status")).toHaveTextContent(
+        /^✓ No problems found\./,
+      ),
+    )
+  })
+
+  it("says an activity that has started cannot be removed, and checks the plan again", async () => {
+    const { requests } = routeFetch({
+      ...alternativesRoutes([]),
+      [removeRoute]: () => jsonResponse(409, { status: 409, code: "started" }),
+    })
+    const user = userEvent.setup()
+    renderAppWithLocation(`/plans/${plan.id}`)
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Remove Cycling from schedule",
+      }),
+    )
+
+    expect(
+      await screen.findByText(
+        "This activity has already started. It cannot be removed.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(
+        "This alternative no longer fits the forecast. Choose another.",
+      ),
+    ).toBeNull()
+    await waitFor(() =>
+      expect(
+        requests.filter((request) => request.path.endsWith("/check")),
+      ).toHaveLength(2),
+    )
+  })
+
+  it("moves focus to the Plan check heading when the check after a change fails", async () => {
+    let checks = 0
+    routeFetch({
+      ...alternativesRoutes([morning]),
+      [checkRoute]: () =>
+        ++checks === 1
+          ? jsonResponse(200, windyCycling([morning]))
+          : jsonResponse(503, { status: 503, service: "forecast" }),
+    })
+    const user = userEvent.setup()
+    renderAppWithLocation(`/plans/${plan.id}`)
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Accept Cycling, Sat 21 Nov 07:00–09:30",
+      }),
+    )
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { level: 2, name: "Plan check" }),
+      ).toHaveFocus(),
+    )
+  })
+
+  it("lists the same activity twice under 'Could not be scheduled' without a key clash", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+    const twice = {
+      ...plan,
+      unscheduled: [
+        { activityName: "Kayaking", reason: "noSuitableTime" as const },
+        { activityName: "Kayaking", reason: "removed" as const },
+      ],
+    }
+    routeFetch({
+      "GET /api/auth/me": () => jsonResponse(200, signedInUser()),
+      [`GET /api/plans/${plan.id}`]: () => jsonResponse(200, twice),
+      [checkRoute]: () => jsonResponse(200, planCheckWith([], twice)),
+    })
+    renderAppWithLocation(`/plans/${plan.id}`)
+
+    expect(await screen.findAllByText(/^Kayaking: /)).toHaveLength(2)
+    expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/)
+    errors.mockRestore()
   })
 })

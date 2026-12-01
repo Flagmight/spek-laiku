@@ -53,9 +53,10 @@ export function EntryAlternatives({
     }
 
     focusAfterReject.current = null
-    const next = group.current?.querySelector<HTMLElement>(
-      `[aria-label="${name}"]`,
-    )
+    // Compared as text, not in a selector, so a name with a quote cannot break the page (code review).
+    const next = Array.from(
+      group.current?.querySelectorAll<HTMLElement>("button") ?? [],
+    ).find((button) => button.getAttribute("aria-label") === name)
     ;(next ?? group.current)?.focus()
   })
 

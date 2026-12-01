@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest"
 import { planRequestTimeoutMs } from "../helpers/timedRequest"
 import { useCurrentUserStore } from "../stores/useCurrentUserStore"
+import { usePlanCheckStore } from "../stores/usePlanCheckStore"
 import { usePlanEditStore } from "../stores/usePlanEditStore"
 import { useRenamePlanStore } from "../stores/useRenamePlanStore"
 import { useSavedPlanStore } from "../stores/useSavedPlanStore"
 import { jsonResponse, routeFetch } from "./renderApp"
-import { savedPlan } from "./savedPlansFixtures"
+import { planCheckNoProblems, savedPlan } from "./savedPlansFixtures"
 
 const planId = savedPlan.id
 const route = `PUT /api/plans/${planId}/name`
@@ -21,11 +22,27 @@ function renamed(name: string) {
     locationName: "Kaunas",
     dates: savedPlan.dates,
     savedAt: savedPlan.savedAt,
+    version: 2,
   }
 }
 
 // Renaming a saved plan on its page (feature 011 spec User Story 4, FR-014).
 describe("useRenamePlanStore", () => {
+  it("gives the plan check the renamed plan's version (feature 013 code review)", async () => {
+    usePlanCheckStore.setState({
+      status: "checked",
+      planId,
+      result: { ...planCheckNoProblems, version: 1 },
+    })
+    routeFetch({ [route]: () => jsonResponse(200, renamed("Kaunas trip")) })
+    store().open(savedPlan.name)
+    store().setName("Kaunas trip")
+
+    await store().submit(planId)
+
+    expect(usePlanCheckStore.getState().result?.version).toBe(2)
+  })
+
   it("opens with the current name and closes on cancel", () => {
     store().open("Weekend in Kaunas")
     expect(store().status).toBe("open")

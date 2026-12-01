@@ -199,3 +199,41 @@ describe("usePlanCheckStore", () => {
     }
   })
 })
+
+// Feature 013 code review: a rename changes the plan's version, so a later Accept would be refused.
+describe("usePlanCheckStore renamed", () => {
+  const checked = { ...planCheckNoProblems, version: 1 }
+  const renamedPlan = {
+    id: savedPlanId,
+    name: "Renamed",
+    locationName: "Kaunas",
+    dates: savedPlan.dates,
+    savedAt: checked.savedAt,
+    version: 2,
+  }
+
+  it("takes the renamed plan's version while its saved time is the checked one", () => {
+    usePlanCheckStore.setState({
+      status: "checked",
+      planId: savedPlanId,
+      result: checked,
+    })
+
+    store().renamed(renamedPlan)
+
+    expect(store().result).toEqual({ ...checked, version: 2 })
+  })
+
+  it("keeps the checked version when the plan was saved again elsewhere, or is another plan", () => {
+    usePlanCheckStore.setState({
+      status: "checked",
+      planId: savedPlanId,
+      result: checked,
+    })
+
+    store().renamed({ ...renamedPlan, savedAt: "2026-11-20T09:00:00Z" })
+    store().renamed({ ...renamedPlan, id: "another-plan" })
+
+    expect(store().result).toEqual(checked)
+  })
+})

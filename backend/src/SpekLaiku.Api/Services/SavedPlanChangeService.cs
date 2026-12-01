@@ -44,7 +44,8 @@ public sealed class SavedPlanChangeService(ApplicationDbContext context, TimePro
     }
 
     /// <summary>
-    /// Deletes the plan permanently (spec FR-001). A plan another request deleted first counts as not found.
+    /// Deletes the plan permanently (spec FR-001). A plan another request deleted first counts as not found; one
+    /// another request changed in between is still deleted (<see cref="SavedPlanSaving"/>).
     /// </summary>
     public async Task<SavedPlanChange> DeleteAsync(string ownerId, Guid id, CancellationToken cancellationToken)
     {
@@ -54,15 +55,8 @@ public sealed class SavedPlanChangeService(ApplicationDbContext context, TimePro
             return refusal;
         }
 
-        context.SavedPlans.Remove(plan!);
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-            return SavedPlanChange.Deleted;
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return SavedPlanChange.NotFound;
-        }
+        return await SavedPlanSaving.SaveAsync(context, plan!, () => context.SavedPlans.Remove(plan!), cancellationToken)
+            ? SavedPlanChange.Deleted
+            : SavedPlanChange.NotFound;
     }
 }

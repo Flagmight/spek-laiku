@@ -63,6 +63,8 @@ public sealed class PlanScheduleChangesController(
                 PlanScheduleChangeResult.PlanChangedCode, PlanScheduleChangeResult.PlanChangedMessage)),
             PlanScheduleChangeOutcome.NoLongerFits => Conflict(SavedPlanProblems.Conflict(
                 PlanScheduleChangeResult.NoLongerFitsCode, PlanScheduleChangeResult.NoLongerFitsMessage)),
+            PlanScheduleChangeOutcome.Started => Conflict(SavedPlanProblems.Conflict(
+                PlanScheduleChangeResult.StartedCode, PlanScheduleChangeResult.StartedMessage)),
             _ when result.HasPlan => Ok(mapper.Map<SavedPlanResponse>(result.Plan)),
             _ => throw new InvalidOperationException("A changed plan result needs the plan."),
         };

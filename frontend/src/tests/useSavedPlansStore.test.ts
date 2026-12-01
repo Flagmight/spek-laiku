@@ -10,6 +10,7 @@ const plan = {
   locationName: "Kaunas",
   dates: ["2026-11-21"],
   savedAt: "2026-11-18T12:05:00Z",
+  version: 1,
 }
 
 function store() {
