@@ -13,7 +13,8 @@ namespace SpekLaiku.Api.Services;
 /// When every attempt fails, the last failure is thrown (FR-012); when no server could be contacted at all, the
 /// failure is a timeout. Each failed attempt has already been logged by the client with its server role (FR-013), and is
 /// recorded with that role for the Service status page, also when the fallback then answers (feature 015 spec FR-009).
-/// Not contacting a server for lack of time is no server's failure, so it is only logged.
+/// Not contacting a server for lack of time is no server's failure, so it is only logged; nor is a timeout of an
+/// attempt that was given less than the server's own waiting time, which is only logged by the client.
 /// </summary>
 public sealed class MapPlacesSearchService(
     IMapPlacesClient client,
@@ -53,11 +54,20 @@ public sealed class MapPlacesSearchService(
             }
             catch (ExternalServiceException failure) when (failure.Service == ExternalService.MapData)
             {
-                await errorRecorder.RecordAsync(failure, server.Role);
+                if (!RanOutOfRequestTime(failure, time, server))
+                {
+                    await errorRecorder.RecordAsync(failure, server.Role);
+                }
+
                 lastFailure = failure;
             }
         }
 
         throw lastFailure ?? new ExternalServiceException(ExternalService.MapData, FailureKind.Timeout);
     }
+
+    // A timeout within less than the server's own waiting time means the request's deadline ran out, not that the
+    // server failed, so it is not recorded against the server (feature 015 code review).
+    private static bool RanOutOfRequestTime(ExternalServiceException failure, TimeSpan time, MapDataServer server) =>
+        failure.Kind == FailureKind.Timeout && time < server.Timeout;
 }

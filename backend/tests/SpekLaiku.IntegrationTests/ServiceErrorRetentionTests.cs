@@ -130,6 +130,32 @@ public class ServiceErrorRetentionTests(PostgreSqlApiFactory factory)
         Assert.Contains("Location search is unavailable. Try again later.", await response.Content.ReadAsStringAsync());
     }
 
+    // Feature 015 code review: a slow database holds the user's request back for at most the recorder's time limit.
+    [Fact]
+    public async Task ASlowDatabase_IsGivenUpAfterTheTimeLimit()
+    {
+        var logs = new CapturingLoggerProvider();
+        await using var host = factory.WithWebHostBuilder(builder => builder
+            .ConfigureLogging(logging => logging
+                .AddProvider(logs)
+                .AddFilter<CapturingLoggerProvider>(null, LogLevel.Trace))
+            .ConfigureTestServices(services =>
+                services.ConfigureDbContext<ApplicationDbContext>(options =>
+                    options.AddInterceptors(new StallServiceErrorInsert()))));
+        var recorder = host.Services.GetRequiredService<IServiceErrorRecorder>();
+        var lastId = await ServiceErrorRows.LastIdAsync(factory);
+        var started = System.Diagnostics.Stopwatch.StartNew();
+
+        await recorder.RecordAsync(new ExternalServiceException(ExternalService.Forecast, FailureKind.Network), null);
+
+        Assert.True(
+            started.Elapsed < ServiceErrorRecorder.TimeLimit + TimeSpan.FromSeconds(3),
+            $"Recording took {started.Elapsed}.");
+        var entry = Assert.Single(logs.Entries, entry => entry.StartsWith(Category + " ", StringComparison.Ordinal));
+        Assert.Contains("Warning: Service error could not be recorded:", entry);
+        Assert.Empty(await ServiceErrorRows.AddedAfterAsync(factory, lastId));
+    }
+
     private async Task<long[]> SeedAsync(params DateTime[] times)
     {
         using var scope = factory.Services.CreateScope();
@@ -188,6 +214,24 @@ public class ServiceErrorRetentionTests(PostgreSqlApiFactory factory)
             }
 
             return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    // Holds the insert until the command is cancelled, as a database that does not answer would.
+    private sealed class StallServiceErrorInsert : DbCommandInterceptor
+    {
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("INSERT INTO \"ServiceErrors\"", StringComparison.Ordinal))
+            {
+                await Task.Delay(TimeSpan.FromMinutes(1), cancellationToken);
+            }
+
+            return await base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
     }
 }

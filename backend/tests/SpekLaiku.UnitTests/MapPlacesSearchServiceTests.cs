@@ -207,6 +207,34 @@ public sealed class MapPlacesSearchServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ShortenedAttemptTimesOut_IsNotRecordedAgainstTheServer()
+    {
+        // The main server uses its 6 seconds, so the fallback gets only the 3 left and runs out of them.
+        client.Fail(MapDataServerRole.Main, FailureKind.Timeout);
+        client.Fail(MapDataServerRole.Fallback, FailureKind.Timeout);
+        MoveClockOnMainCall(TimeSpan.FromSeconds(6));
+
+        await Assert.ThrowsAsync<ExternalServiceException>(() => FindAsync(WithFallback()));
+
+        Assert.Equal(TimeSpan.FromSeconds(3), client.Calls[1].Timeout);
+        Assert.Equal(MapDataServerRole.Main, Assert.Single(errors.Recorded).Server);
+    }
+
+    [Fact]
+    public async Task ShortenedAttemptFailsOtherwise_IsRecorded()
+    {
+        client.Fail(MapDataServerRole.Main, FailureKind.Timeout);
+        client.Fail(MapDataServerRole.Fallback, FailureKind.Network);
+        MoveClockOnMainCall(TimeSpan.FromSeconds(6));
+
+        await Assert.ThrowsAsync<ExternalServiceException>(() => FindAsync(WithFallback()));
+
+        Assert.Equal(
+            [(MapDataServerRole.Main, FailureKind.Timeout), (MapDataServerRole.Fallback, FailureKind.Network)],
+            errors.Recorded.Select(entry => (entry.Server!.Value, entry.Failure.Kind)));
+    }
+
+    [Fact]
     public async Task NoTimeLeftAtStart_RecordsNothing()
     {
         var deadline = RequestDeadline.Start(period);

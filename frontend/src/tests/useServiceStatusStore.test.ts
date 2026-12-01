@@ -85,6 +85,21 @@ describe("useServiceStatusStore", () => {
     expect(store().status).toBe("loaded")
   })
 
+  it("drops the last report when Check again fails, so no old result is shown beside the error", async () => {
+    let fail = false
+    routeFetch({
+      [route]: () => (fail ? jsonResponse(500, {}) : jsonResponse(200, report)),
+    })
+    await store().check()
+    expect(store().report).toEqual(report)
+
+    fail = true
+    await store().check()
+
+    expect(store().status).toBe("error")
+    expect(store().report).toBeNull()
+  })
+
   it("counts a check without an answer after 15 seconds as an error, not after 10", async () => {
     vi.useFakeTimers()
     try {

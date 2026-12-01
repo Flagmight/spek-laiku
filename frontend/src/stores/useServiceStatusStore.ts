@@ -13,7 +13,7 @@ export const statusReadFailedMessage = formatErrorMessage(
 
 // The Services section of the Service status page (feature 015 spec FR-003 to FR-006): a live check of every external
 // service. One check at a time: Check again does nothing while a check runs. The last result stays shown while a new
-// one runs, and a check without an answer after 15 seconds counts as a failure.
+// one runs but is dropped when that check fails, and a check without an answer after 15 seconds counts as a failure.
 export interface ServiceStatusState {
   status: "idle" | "checking" | "loaded" | "error"
   report: ServiceStatus | null
@@ -70,7 +70,8 @@ export const useServiceStatusStore = create<ServiceStatusState>()(
         void useCurrentUserStore.getState().refresh()
       }
 
-      set({ status: "error", controller: null })
+      // The previous result is no longer current, so it is not shown beside the error (feature 015 code review).
+      set({ status: "error", report: null, controller: null })
     },
     reset: () => {
       get().controller?.abort()
