@@ -13,7 +13,7 @@ This guide describes how to check saving and viewing plans after the branch is i
 
 ## Automated checks
 
-From `backend/`: `dotnet build` and `dotnet test`. From `frontend/`: `npm run lint`, `npm test` and `npm run build`. All must pass. The new tests are listed in [plan.md](plan.md), "Testing".
+From the repository root: `dotnet build SpekLaiku.slnx` and `dotnet test SpekLaiku.slnx`. From `frontend/`: `npm run lint`, `npm test` and `npm run build`. All must pass. The new tests are listed in [plan.md](plan.md), "Testing".
 
 ---
 

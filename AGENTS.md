@@ -16,32 +16,35 @@ Practical instructions for AI coding agents working in this repository ("Spėk l
   - `Clients/`: HTTP clients for Open-Meteo (forecast, geocoding) and Overpass.
   - `DTOs/Requests/`, `DTOs/Responses/`: API boundary types.
   - `Mapping/`: AutoMapper profiles.
+  - `Authorization/`, `RateLimiting/`, `Errors/`: access policies, request limits and central error handling.
   - `Entities/`, `Data/`, `Migrations/`: database model, `ApplicationDbContext` and EF Core migrations.
 - `backend/tests/SpekLaiku.UnitTests/`, `backend/tests/SpekLaiku.IntegrationTests/`: backend tests.
 - `frontend/src/`: React and TypeScript app (`pages/`, `components/`, `hooks/`, `stores/`, `helpers/`, `api/`, `types/`, `tests/`).
 - `specs/`: Spec Kit feature folders, for example `specs/001-user-registration/` with `spec.md`, `plan.md` and `tasks.md`.
 - `docs/`: requirements, UX design (flows and wireframes) and architecture.
+- `scripts/`: developer scripts, run by hand.
 - `.specify/`: Spec Kit files and the constitution.
+- `.claude/skills/`: Spec Kit commands for Claude Code.
 - `.github/workflows/`: CI.
 
 ## Common commands
 
-Backend (run from `backend/`):
-- `dotnet restore`
-- `dotnet build`
-- `dotnet test`
-- `dotnet format --verify-no-changes`
-- Add a migration: `dotnet ef migrations add <DescriptiveName> --project src/SpekLaiku.Api`
+Backend (run from the repository root):
+- `dotnet restore SpekLaiku.slnx`
+- `dotnet build SpekLaiku.slnx`
+- `dotnet test SpekLaiku.slnx`
+- `dotnet format SpekLaiku.slnx --verify-no-changes`
+- Add a migration: `dotnet ef migrations add <DescriptiveName> --project backend/src/SpekLaiku.Api`
+- Apply the migrations: `dotnet ef database update --project backend/src/SpekLaiku.Api`
 
 Frontend (run from `frontend/`):
 - `npm ci` (or `npm install` when dependencies change)
 - `npm run lint`
+- `npm run format:check`
 - `npm test`
 - `npm run build`
 
-Database (once `docker-compose.yml` exists): `docker compose up -d` starts the local PostgreSQL database.
-
-Some commands only work after the backend and frontend projects have been created by an approved task.
+Database: the API needs a PostgreSQL server and the `ConnectionStrings__DefaultConnection` environment variable. The README describes the setup.
 
 ## Feature workflow
 
