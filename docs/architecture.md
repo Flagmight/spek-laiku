@@ -51,7 +51,7 @@ SDK version 10.0.401. Preview versions are not used.
 | Data access | Entity Framework Core with migrations (Npgsql provider) | Required by the project rules (no custom repository layer). Migrations keep schema changes in Git. |
 | Authentication | ASP.NET Core Identity | Required by the project rules. No custom password handling. |
 | Object mapping | AutoMapper | Required by the project rules for DTO and entity mapping. |
-| Validation | Data annotations and checks in application services | The server validates all input (NFR-003). No extra validation library is needed. |
+| Validation | Validator classes and checks in application services | The server validates all input (NFR-003). No extra validation library is needed. |
 | External services | Open-Meteo forecast API, Open-Meteo geocoding API, OpenStreetMap Overpass API, called through HttpClient created by IHttpClientFactory | Open-Meteo and Overpass are mandatory. The geocoding API provides the location search for plan setup. The Overpass server is a setting (`MapData:MainServer`, public `overpass-api.de` by default), with an optional fallback server (feature 017). A local copy of the Overpass API for development can be started with `scripts/local-map-data.ps1`. |
 | Caching and resilience | In-memory cache (locations for an hour, forecasts per location and day for up to 30 minutes), timeouts on external calls, and the built-in ASP.NET Core rate limiting middleware on endpoints that call public APIs | Reduces calls to public APIs, keeps one client from flooding them (FR-049), and supports NFR-002, NFR-007 and NFR-008. |
 | Logging | ILogger\<T\> with the built-in providers | Required by the project rules. Passwords and keys are never logged (NFR-006). |
