@@ -1,15 +1,15 @@
 ﻿# Spėk laiku
 
-Activity planning application for families and groups in Lithuania. Users create a list of possible activities (kayaking, cycling, outdoor heritage visits, picnics, indoor activities) and set acceptable weather conditions. The system uses hourly forecasts from Open-Meteo and nearby places from the OpenStreetMap Overpass API to find suitable time slots, and recalculates the plan when the forecast changes.
+Activity planning application for families and groups in Lithuania. Users create a list of possible activities (kayaking, cycling, outdoor heritage visits, picnics, indoor activities) and set acceptable weather conditions. The system uses hourly forecasts from Open-Meteo and nearby places from the OpenStreetMap Overpass API to find suitable time slots, and checks saved plans against the latest forecast.
 
-Status: in development. Implemented so far: user registration (feature `001-user-registration`), login and logout (feature `002-user-login`), activity category management for administrators (feature `003-activity-categories`), choosing a plan's location and dates (feature `004-plan-location-dates`), choosing a plan's activities (feature `005-activity-selection`), the hourly forecast for each activity (feature `006-hourly-forecast`) and nearby places for each activity (feature `007-nearby-places`).
+Status: all 18 planned features (`001-user-registration` to `018-ui-polish`, see `specs/`) are implemented. Still open: an administrator deleting another user's account.
 
 ## Technology
 
 - Backend: ASP.NET Core Web API, Entity Framework Core, PostgreSQL, ASP.NET Core Identity
 - Frontend: React with TypeScript
 - External APIs: Open-Meteo (weather), OpenStreetMap Overpass (places)
-- Development process: Spec Kit (spec-driven development) with GitHub Copilot
+- Development process: Spec Kit (spec-driven development) with Claude Code
 
 ## Repository structure
 
@@ -17,7 +17,9 @@ Status: in development. Implemented so far: user registration (feature `001-user
 - `frontend/`: React application
 - `docs/`: requirements, UX design and architecture documents
 - `specs/`: feature specifications, plans and task lists
+- `scripts/`: developer scripts, run by hand
 - `.specify/`: Spec Kit files and the project constitution
+- `.claude/skills/`: Spec Kit commands for Claude Code
 - `AGENTS.md`: instructions for AI coding agents
 
 ## Prerequisites
@@ -76,7 +78,7 @@ npm run build
    dotnet ef database update --project .\backend\src\SpekLaiku.Api
    ```
 
-   Run it again after pulling a feature that adds a migration. Feature 003 adds `AddActivityCategories`, which creates the `ActivityCategories` table and inserts the five starter categories. Features 004 to 009 add no migration. Feature 010 adds `AddSavedPlans`, which creates the `SavedPlans` and `GeneratedSchedules` tables. Feature 011 adds `AddSavedPlanCreatedAt`, which adds the `CreatedAtUtc` column to `SavedPlans` and fills it from each plan's saved time. Features 012, 014 and 016 add no migration. Feature 015 adds `AddServiceErrors`, which creates the `ServiceErrors` table. Feature 013 adds `AddSavedPlanVersion`, which records the plan's row version (PostgreSQL's `xmin`, so no new column).
+   Run it again after pulling a feature that adds a migration. Feature 003 adds `AddActivityCategories`, which creates the `ActivityCategories` table and inserts the five starter categories. Features 004 to 009 add no migration. Feature 010 adds `AddSavedPlans`, which creates the `SavedPlans` and `GeneratedSchedules` tables. Feature 011 adds `AddSavedPlanCreatedAt`, which adds the `CreatedAtUtc` column to `SavedPlans` and fills it from each plan's saved time. Features 012, 014 and 016 to 018 add no migration. Feature 015 adds `AddServiceErrors`, which creates the `ServiceErrors` table. Feature 013 adds `AddSavedPlanVersion`, which records the plan's row version (PostgreSQL's `xmin`, so no new column).
 
 3. Trust the ASP.NET Core development certificate once per machine. The sign-in cookie is `Secure`, so the API runs over https:
 
@@ -246,7 +248,7 @@ Throwaway test accounts can be deleted on the Account page (see "Account" below)
 
 ## Activity categories
 
-- **Page** (`/admin/categories`, "Categories" in the navigation): lists every category in alphabetical order. "Create category" and each category's "Edit" open a form next to the list (below it on a phone) with the name, type (Indoor or Outdoor), default duration, the weather limits of an Outdoor category (maximum wind, maximum rain, minimum and maximum temperature), "Requires daylight" and the map place tags (`key=value` pairs such as `leisure=slipway`, used by a later feature to find places on OpenStreetMap). Categories cannot be deleted.
+- **Page** (`/admin/categories`, "Categories" in the navigation): lists every category in alphabetical order. "Create category" and each category's "Edit" open a form next to the list (below it on a phone) with the name, type (Indoor or Outdoor), default duration, the weather limits of an Outdoor category (maximum wind, maximum rain, minimum and maximum temperature), "Requires daylight" and the map place tags (`key=value` pairs such as `leisure=slipway`, used to find places on OpenStreetMap). Categories cannot be deleted.
 - **Validation**: every value is checked on the server; each message is shown next to its field, with an error summary when two or more fields fail. Names are unique without regard to letter case.
 - **Two administrators**: a save is refused with "Error: This category was changed by someone else. Reload it and try again." when the category changed since the form was opened; "Reload" shows the stored values.
 - **Starter categories**: the migration adds Cycling, Kayaking, Picnic, Heritage site (all Outdoor) and Museum (Indoor) once. Administrators may edit or rename them afterwards.
