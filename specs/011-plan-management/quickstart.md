@@ -15,7 +15,7 @@ This guide describes how to check deleting, duplicating, renaming and editing sa
 
 ## Automated checks
 
-From `backend/`: `dotnet build`, `dotnet test` and `dotnet format --verify-no-changes`. From `frontend/`: `npm run lint`, `npm test` and `npm run build`. All must pass. The new and changed tests are listed in [plan.md](plan.md), "Testing".
+From the repository root: `dotnet build SpekLaiku.slnx`, `dotnet test SpekLaiku.slnx` and `dotnet format SpekLaiku.slnx --verify-no-changes`. From `frontend/`: `npm run lint`, `npm test` and `npm run build`. All must pass. The new and changed tests are listed in [plan.md](plan.md), "Testing".
 
 ---
 

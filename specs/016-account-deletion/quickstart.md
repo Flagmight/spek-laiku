@@ -17,12 +17,12 @@ This guide proves the feature works. Part 1 runs the automated checks, which are
 
 ## Part 1: Automated checks
 
-From `backend/`:
+From the repository root:
 
 ```powershell
-dotnet build
-dotnet test
-dotnet format --verify-no-changes
+dotnet build SpekLaiku.slnx
+dotnet test SpekLaiku.slnx
+dotnet format SpekLaiku.slnx --verify-no-changes
 ```
 
 From `frontend/`:

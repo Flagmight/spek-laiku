@@ -6,8 +6,8 @@ This guide describes how to verify that the implemented feature is working end-t
 
 ## Prerequisites
 
-1. Local PostgreSQL running: `docker compose up -d` (from repo root).
-2. Backend running: `cd backend && dotnet run --project src/SpekLaiku.Api`.
+1. Local PostgreSQL running, with the connection string set and the migrations applied (see "Run the application" in `README.md`).
+2. Backend running: `dotnet run --project backend/src/SpekLaiku.Api --launch-profile https` (from the repository root).
 3. Frontend running: `cd frontend && npm run dev`.
 4. At least one activity category seeded with Overpass tags (from feature 005 seed or integration test data).
 5. A Visitor session (unauthenticated) or a logged-in Active Registered User.
@@ -136,10 +136,10 @@ Expected:
 ## Backend commands
 
 ```powershell
-# From backend/
-dotnet build
-dotnet test
-dotnet format --verify-no-changes
+# From the repository root
+dotnet build SpekLaiku.slnx
+dotnet test SpekLaiku.slnx
+dotnet format SpekLaiku.slnx --verify-no-changes
 ```
 
 ## Frontend commands

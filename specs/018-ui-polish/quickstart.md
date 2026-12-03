@@ -4,8 +4,8 @@ Manual checks that prove the feature works in a real browser. The automated test
 
 ## Prerequisites
 
-- The local database is running: `docker compose up -d`.
-- Backend: `dotnet run --project src/SpekLaiku.Api`, run from `backend/`.
+- The local PostgreSQL database is running, with the connection string set and the migrations applied (see "Run the application" in `README.md`).
+- Backend: `dotnet run --project backend/src/SpekLaiku.Api --launch-profile https`, run from the repository root.
 - Frontend: `npm run dev`, run from `frontend/`.
 - A Registered User account with at least four saved plans whose names and locations look like the review: "EditMuseum" in Klaipėda, "TestPlanWork" in Kaunas, and "Test1" and "Test2" in Panevėžys. Add one plan with an 80-character name.
 
@@ -17,9 +17,9 @@ npm run lint
 npm test
 npm run build
 
-cd ../backend
-dotnet build
-dotnet test
+cd ..
+dotnet build SpekLaiku.slnx
+dotnet test SpekLaiku.slnx
 ```
 
 All must pass. The backend is unchanged; it is run to prove that.
