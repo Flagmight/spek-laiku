@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config"
 export default defineConfig({
   plugins: [react()],
   server: {
+    // The showcase is reached through an ngrok tunnel (scripts/start-showcase.ps1).
+    allowedHosts: [".ngrok-free.app", ".ngrok-free.dev"],
     proxy: {
       // The browser sees one origin, so the SameSite=Lax sign-in cookie works without CORS.
       "/api": {

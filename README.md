@@ -217,6 +217,28 @@ To keep the public server as the main one and use the copy only when it fails, s
 
 **The data is a snapshot**: the copy is not updated automatically, and `status` shows the date of its data. Run `refresh` for newer data. The copy listens only on `127.0.0.1`, so other computers on the network cannot reach it.
 
+### Showcase on the internet (ngrok)
+
+For a temporary showcase, the application keeps running on this computer and is reached through an [ngrok](https://ngrok.com/) tunnel to the Vite dev server (port 5173). Vite forwards `/api` to the API, so one tunnel is enough. This is not a deployment.
+
+**Once**: install ngrok (`winget install Ngrok.Ngrok`), create a free ngrok account and run `ngrok config add-authtoken <your-token>` in your own terminal. Never commit the token. Apply the migrations and run `npm ci` as described above.
+
+**Start**: open Docker Desktop, then run from the repository root:
+
+```powershell
+.\scripts\start-showcase.ps1
+```
+
+The script starts the `speklaiku-pg` container (and sets its restart policy to `unless-stopped`), then opens three windows: the API (`https` profile), the frontend (`npm run dev`) and ngrok. It builds the connection string from the container's settings without printing it. Parts that are already running are not started again. For another ngrok domain, add `-Domain <name>.ngrok-free.app`.
+
+If Places and forecast shows "Error: The map data service is unavailable. No places are shown.", the public Overpass server is not answering. Close the API window and run `.\scripts\start-showcase.ps1 -LocalMapData`: it also starts the [local map data copy](#local-map-data-copy) and makes the API use it.
+
+**The link**: the script ends with "The showcase is running at https://peculiar-lung-magnolia.ngrok-free.dev". The ngrok window shows the same address after "Forwarding", and `http://127.0.0.1:4040` shows the requests going through the tunnel. On the first visit, ngrok's free plan shows a warning page; visitors click "Visit Site" once.
+
+**Stop**: press Ctrl+C in, or close, the ngrok, frontend and API windows. Then run `docker stop speklaiku-pg`, and `.\scripts\local-map-data.ps1 stop` if you used `-LocalMapData`. A stopped container stays stopped, even after a restart of Docker or of the computer.
+
+All visitors reach the API through the Vite proxy, so they share one plan setup request limit (see [Deployment notes](#deployment-notes)).
+
 ## Log in and log out
 
 - **Log in page** (`/login`): email and password. An unknown email, a wrong password and a locked account all show the same message, "Error: Incorrect email or password.", so the page never reveals which accounts exist. After login a Suspended user opens the Account Suspended page; everyone else returns to the page they were sent from (`/login?returnTo=...`, only pages inside the application). Without one, an Active Administrator opens the Service status page and a Registered User opens the home page.
